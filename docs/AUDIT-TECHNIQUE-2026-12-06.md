@@ -114,3 +114,27 @@ Before switching production:
 ## 6. Migration status
 NOT MIGRATED. No Supabase project was modified. No Firebase data was modified. No browser or production test was performed.
 A Supabase project target is still required: the user's Supabase organization already showed two active projects on the Free plan, and dskilushang-hub-central has not been identified. Do not pause, delete, overwrite, or repurpose any existing project without an explicit, informed decision.
+
+
+## 7. Suivi de migration Supabase — 6 décembre 2026
+
+Travaux versionnés ensuite sur `main` :
+
+- Configuration du projet Supabase `kzjaonblcijfynimauti` et client navigateur partagé.
+- Migration des pages d'inscription/connexion vers Supabase Auth.
+- Migration du compte artiste, du catalogue public et des profils artistes vers PostgreSQL/Supabase.
+- Migration de la connexion administrateur et de la modération vers les rôles Supabase/RLS.
+- Enregistrement des demandes de paiement en statut `pending`, sans activation automatique d'abonnement.
+- Téléversement des fichiers audio/couvertures préparé via le bucket privé `dsk-media` et URL signées.
+- Retrait des SDK et appels Firebase/Firestore des pages applicatives vérifiées.
+- Ajout des migrations SQL `202612060001_initial_schema.sql` et `202612060002_storage_bucket.sql`.
+
+### État non certifié
+
+- Les migrations SQL ne sont pas encore confirmées comme appliquées au projet Supabase distant.
+- Aucune migration des anciens comptes Firebase Auth ni des documents Firestore n'a été exécutée.
+- Aucun test navigateur de bout en bout, test réel d'upload, test RLS distant ou test de paiement n'a été effectué.
+- La validation sécurisée des paiements, l'activation d'abonnements, les pourboires et les commissions restent à implémenter.
+- Les anciens comptes/données doivent être sauvegardés avant toute suppression de l'ancien projet Firebase.
+
+Les modifications du dépôt ne doivent pas être confondues avec un déploiement ou une migration de données déjà exécutés.
