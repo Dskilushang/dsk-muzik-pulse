@@ -92,7 +92,8 @@ create table if not exists public.payment_transactions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete restrict,
   subscription_id uuid references public.subscriptions(id) on delete restrict,
-  amount_minor bigint not null check (amount_minor > 0),
+  plan_code text,
+  amount_minor not null check (amount_minor > 0),
   currency_code text not null,
   provider text,
   provider_reference text unique,
@@ -285,6 +286,15 @@ create policy "user reads own transactions"
 on public.payment_transactions for select to authenticated
 using (user_id = (select auth.uid()) or public.has_role('admin') or public.has_role('finance'));
 
+create policy "user submits pending payment request"
+on public.payment_transactions for insert to authenticated
+with check (
+  user_id = (select auth.uid())
+  and status = 'pending'
+  and confirmed_at is null
+  and amount_minor > 0
+);
+
 create policy "sender reads own tips"
 on public.tips for select to authenticated
 using (
@@ -345,6 +355,7 @@ grant select, insert, update on public.media_items to authenticated;
 grant select on public.artist_profiles, public.media_items, public.subscription_plans to anon;
 grant select on public.subscription_plans to authenticated;
 grant select on public.subscriptions, public.payment_transactions, public.tips to authenticated;
+grant insert on public.payment_transactions to authenticated;
 grant select, insert, update on public.promotion_campaigns to authenticated;
 
 commit;
