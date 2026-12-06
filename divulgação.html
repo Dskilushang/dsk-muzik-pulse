@@ -174,7 +174,7 @@
                     .upload(audioPath, audioFile, { upsert: false, contentType: audioFile.type || 'application/octet-stream' });
                 if (audioError) throw audioError;
 
-                const audioUrl = supabaseClient.storage.from('dsk-media').getPublicUrl(audioPath).data.publicUrl;
+                const audioUrl = null;
                 let coverUrl = null;
 
                 if (coverFile) {
@@ -184,7 +184,7 @@
                         .from('dsk-media')
                         .upload(coverPath, coverFile, { upsert: false, contentType: coverFile.type || 'image/jpeg' });
                     if (coverError) throw coverError;
-                    coverUrl = supabaseClient.storage.from('dsk-media').getPublicUrl(coverPath).data.publicUrl;
+                    coverUrl = null;
                 }
 
                 const { error: insertError } = await supabaseClient.from('media_items').insert({
