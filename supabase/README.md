@@ -1,17 +1,17 @@
-# DSK MUZIK PULSE — base Supabase officielle
+# DSK MUZIK PULSE — Supabase
 
-Projet lié : `kzjaonblcijfynimauti`
+Projet lié : `kzjaonblcijfynimauti`.
 
-## Configuration déjà versionnée
+## Migrations versionnées
 
-- `config.toml` : identifiant du projet Supabase pour la CLI.
-- `migrations/202612060001_initial_schema.sql` : première proposition de schéma PostgreSQL, **non encore appliquée**.
-- `assets/js/supabase-config.js` : URL et clé publique publishable.
-- `assets/js/supabase-client.js` : initialise le client navigateur après chargement de Supabase JS v2.
+Appliquer dans cet ordre :
 
-## Préparer Supabase CLI sur un ordinateur
+1. `migrations/202612060001_initial_schema.sql` — profils, œuvres, abonnements, paiements, rôles, RLS.
+2. `migrations/202612060002_storage_bucket.sql` — bucket privé `dsk-media` et politiques d'accès aux médias approuvés.
 
-Dans le dossier du dépôt :
+Ces fichiers sont versionnés dans GitHub. Leur présence dans le dépôt ne prouve pas qu'ils ont été appliqués au projet distant.
+
+## Supabase CLI
 
 ```bash
 supabase login
@@ -19,28 +19,41 @@ supabase link --project-ref kzjaonblcijfynimauti
 supabase db push --dry-run
 ```
 
-Ne lance pas `supabase db push` tant que le SQL n'a pas été relu et validé. Le schéma initial est un brouillon à auditer, pas une migration certifiée pour la production.
+Contrôler le plan du dry-run avant l'application :
 
-## Chargement du client dans une page HTML
-
-Dans le `<head>` ou avant le script applicatif, charger dans cet ordre :
-
-```html
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/js/supabase-config.js"></script>
-<script src="assets/js/supabase-client.js"></script>
+```bash
+supabase db push
 ```
 
-Le client est ensuite disponible dans `window.dskSupabase`.
+Ne pas transmettre le mot de passe PostgreSQL, un token CLI ou une clé `service_role`.
 
-## Sécurité
+## Premier administrateur
 
-- La clé `publishable` peut être utilisée dans le navigateur.
-- Ne jamais publier une clé `service_role`, un secret API ou le mot de passe PostgreSQL.
-- Les règles RLS doivent être testées avant d'exposer les tables.
-- Les paiements, confirmations de transactions et opérations administratives sensibles doivent passer par un backend de confiance.
-- Ne supprime pas Firebase/Firestore ni les anciennes données avant sauvegarde, migration et tests de chaque parcours utilisateur.
+Après avoir créé le compte via l'inscription du site, exécuter dans Supabase SQL Editor en remplaçant l'adresse :
 
-## État
+```sql
+insert into public.user_roles (user_id, role)
+select id, 'admin'
+from auth.users
+where email = 'VOTRE-EMAIL-ADMIN'
+on conflict (user_id, role) do nothing;
+```
 
-La configuration et le client partagé sont préparés. Les pages HTML ne sont pas encore basculées vers Supabase et le schéma n'a pas encore été appliqué au projet distant.
+## Configuration frontend
+
+Le fichier `assets/js/supabase-config.js` contient l'URL du projet et la clé publique publishable.
+Les pages chargent Supabase JS v2, puis :
+
+- `assets/js/supabase-config.js`
+- `assets/js/supabase-client.js`
+
+Le client est disponible dans `window.dskSupabase`.
+
+## Sécurité et limites
+
+- Le bucket `dsk-media` est privé. Les pages utilisent des URL signées pour les médias approuvés.
+- Les artistes peuvent modifier leurs informations de profil, mais pas approuver eux-mêmes leur profil.
+- Les œuvres envoyées sont en attente de modération.
+- Les demandes de paiement sont enregistrées en attente ; elles n'activent pas un abonnement automatiquement.
+- La validation des paiements et les reversements nécessitent un flux serveur de confiance.
+- La migration des anciens comptes et données Firebase n'a pas été exécutée.
