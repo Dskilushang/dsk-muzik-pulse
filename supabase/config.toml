@@ -1,0 +1,3 @@
+# Supabase CLI configuration for DSK MUZIK PULSE.
+# Link this local project with: supabase link --project-ref kzjaonblcijfynimauti
+project_id = "kzjaonblcijfynimauti"
