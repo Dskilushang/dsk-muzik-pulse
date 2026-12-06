@@ -29,8 +29,58 @@
         <button class="btn" onclick="loginAdmin()">Entrar no Painel</button>
     </div>
 
-    <!-- Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <!-- Supabase Auth + contrôle de rôle côté base -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="assets/js/supabase-client.js"></script>
+    <script>
+        const supabaseClient = window.dskSupabase;
+
+        async function loginAdmin() {
+            const email = document.getElementById('adminEmail').value.trim();
+            const password = document.getElementById('adminSenha').value;
+            const erreur = document.getElementById('erro');
+            const button = document.querySelector('.btn');
+
+            erreur.style.display = 'none';
+            if (!email || !password) {
+                erreur.textContent = 'Saisissez votre adresse e-mail et votre mot de passe.';
+                erreur.style.display = 'block';
+                return;
+            }
+            if (!supabaseClient) {
+                erreur.textContent = 'Service Supabase indisponible.';
+                erreur.style.display = 'block';
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = 'Vérification...';
+            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+            if (error) {
+                erreur.textContent = 'Connexion refusée : ' + error.message;
+                erreur.style.display = 'block';
+                button.disabled = false;
+                button.textContent = 'Entrar no Painel';
+                return;
+            }
+
+            const { data: autorise, error: roleError } = await supabaseClient.rpc('has_role', {
+                required_role: 'admin'
+            });
+
+            if (roleError || autorise !== true) {
+                await supabaseClient.auth.signOut();
+                erreur.textContent = 'Ce compte ne possède pas le rôle administrateur dans Supabase.';
+                erreur.style.display = 'block';
+                button.disabled = false;
+                button.textContent = 'Entrar no Painel';
+                return;
+            }
+
+            window.location.href = 'tableau-admin.html';
+        }
+    </script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 
     <script>
