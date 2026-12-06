@@ -169,7 +169,7 @@ as $$
 $$;
 
 revoke all on function public.has_role(text) from public;
-grant execute on function public.has_role(text) to authenticated;
+grant execute on function public.has_role(text) to anon, authenticated;
 
 create index if not exists artist_profiles_public_idx
   on public.artist_profiles (publication_status, slug);
@@ -233,13 +233,30 @@ with check (
   and publication_status in ('draft', 'pending')
 );
 
+create or replace function public.prevent_artist_status_escalation()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if old.user_id = (select auth.uid())
+     and new.publication_status is distinct from old.publication_status
+     and not public.has_role('admin') then
+    raise exception 'Only an administrator can change artist publication status';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists protect_artist_publication_status on public.artist_profiles;
+create trigger protect_artist_publication_status
+before update on public.artist_profiles
+for each row execute function public.prevent_artist_status_escalation();
+
 create policy "artist updates own profile"
 on public.artist_profiles for update to authenticated
 using (user_id = (select auth.uid()) or public.has_role('admin'))
-with check (
-  (user_id = (select auth.uid()) and publication_status in ('draft', 'pending'))
-  or public.has_role('admin')
-);
+with check (user_id = (select auth.uid()) or public.has_role('admin'));
 
 create policy "approved media is public"
 on public.media_items for select to anon, authenticated
