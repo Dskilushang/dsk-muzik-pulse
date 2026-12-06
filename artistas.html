@@ -148,7 +148,7 @@
 
             const { data: oeuvres, error: oeuvresErreur } = await supabaseClient
                 .from('media_items')
-                .select('id, title, genre, audio_url, cover_url, published_at')
+                .select('id, title, genre, audio_url, cover_url, storage_bucket, storage_path, cover_path, published_at')
                 .eq('artist_id', artiste.id)
                 .eq('publication_status', 'approved')
                 .order('published_at', { ascending: false });
@@ -165,12 +165,16 @@
             }
 
             const fragment = document.createDocumentFragment();
-            oeuvres.forEach(oeuvre => {
+            for (const oeuvre of oeuvres) {
                 const card = document.createElement('article');
                 card.className = 'card-musica';
                 const cover = document.createElement('div');
                 cover.className = 'capa-musica';
-                const coverUrl = safeHttpUrl(oeuvre.cover_url);
+                let coverUrl = safeHttpUrl(oeuvre.cover_url);
+                if (!coverUrl && oeuvre.storage_bucket === 'dsk-media' && oeuvre.cover_path) {
+                    const { data: coverSigned } = await supabaseClient.storage.from('dsk-media').createSignedUrl(oeuvre.cover_path, 3600);
+                    coverUrl = coverSigned?.signedUrl || '';
+                }
                 if (coverUrl) {
                     cover.style.backgroundImage = 'url("' + coverUrl.replace(/"/g, '%22') + '")';
                 } else {
@@ -188,7 +192,11 @@
                 tag.textContent = oeuvre.genre || 'Musique';
                 card.append(cover, titre, genre, tag);
 
-                const audioUrl = safeHttpUrl(oeuvre.audio_url);
+                let audioUrl = safeHttpUrl(oeuvre.audio_url);
+                if (!audioUrl && oeuvre.storage_bucket === 'dsk-media' && oeuvre.storage_path) {
+                    const { data: audioSigned } = await supabaseClient.storage.from('dsk-media').createSignedUrl(oeuvre.storage_path, 3600);
+                    audioUrl = audioSigned?.signedUrl || '';
+                }
                 if (audioUrl) {
                     const player = document.createElement('audio');
                     player.controls = true;
@@ -203,7 +211,7 @@
                     card.appendChild(unavailable);
                 }
                 fragment.appendChild(card);
-            });
+            }
             grid.replaceChildren(fragment);
         }
 
