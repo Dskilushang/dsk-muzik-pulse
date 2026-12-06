@@ -85,8 +85,130 @@
         </div>
     </div>
 
-    <!-- Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <!-- Supabase Database -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
+    <script>
+        const supabaseClient = window.dskSupabase;
+        const params = new URLSearchParams(window.location.search);
+        const slug = params.get('slug');
+        const nomRecherche = params.get('nome');
+
+        function safeHttpUrl(value) {
+            if (!value) return '';
+            try {
+                const parsed = new URL(value);
+                return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : '';
+            } catch (_) {
+                return '';
+            }
+        }
+
+        async function chargerProfilPublic() {
+            const nomElement = document.getElementById('nomeArtista');
+            const grid = document.getElementById('gridMusicasArtista');
+            if (!supabaseClient) {
+                nomElement.textContent = 'Service indisponible';
+                grid.textContent = 'Impossible de contacter Supabase.';
+                return;
+            }
+
+            let requete = supabaseClient
+                .from('artist_profiles')
+                .select('id, artist_name, slug, biography, avatar_path')
+                .eq('publication_status', 'published');
+
+            if (slug) requete = requete.eq('slug', slug);
+            else if (nomRecherche) requete = requete.ilike('artist_name', nomRecherche);
+            else {
+                nomElement.textContent = 'Artiste introuvable';
+                grid.textContent = 'Aucun artiste sélectionné.';
+                return;
+            }
+
+            const { data: artiste, error } = await requete.maybeSingle();
+            if (error || !artiste) {
+                nomElement.textContent = 'Artiste introuvable';
+                grid.textContent = 'Ce profil est indisponible ou n’a pas encore été publié.';
+                return;
+            }
+
+            nomElement.textContent = artiste.artist_name;
+            document.title = artiste.artist_name + ' | DSK Muzik Pulse';
+            document.getElementById('bioArtista').textContent = artiste.biography || '';
+            document.getElementById('avatarArtista').textContent = artiste.artist_name.substring(0, 2).toUpperCase();
+
+            const avatarUrl = safeHttpUrl(artiste.avatar_path);
+            if (avatarUrl) {
+                document.getElementById('avatarArtista').style.backgroundImage = 'url("' + avatarUrl.replace(/"/g, '%22') + '")';
+                document.getElementById('avatarArtista').textContent = '';
+            }
+
+            const { data: oeuvres, error: oeuvresErreur } = await supabaseClient
+                .from('media_items')
+                .select('id, title, genre, audio_url, cover_url, published_at')
+                .eq('artist_id', artiste.id)
+                .eq('publication_status', 'approved')
+                .order('published_at', { ascending: false });
+
+            if (oeuvresErreur) {
+                grid.textContent = 'Impossible de charger la discographie.';
+                return;
+            }
+
+            document.getElementById('totalMusicas').textContent = (oeuvres || []).length;
+            if (!oeuvres || oeuvres.length === 0) {
+                grid.textContent = 'Cet artiste n’a pas encore de musique approuvée.';
+                return;
+            }
+
+            const fragment = document.createDocumentFragment();
+            oeuvres.forEach(oeuvre => {
+                const card = document.createElement('article');
+                card.className = 'card-musica';
+                const cover = document.createElement('div');
+                cover.className = 'capa-musica';
+                const coverUrl = safeHttpUrl(oeuvre.cover_url);
+                if (coverUrl) {
+                    cover.style.backgroundImage = 'url("' + coverUrl.replace(/"/g, '%22') + '")';
+                } else {
+                    const icon = document.createElement('i');
+                    icon.className = 'bi bi-music-note-beamed';
+                    cover.appendChild(icon);
+                }
+
+                const titre = document.createElement('h3');
+                titre.textContent = oeuvre.title || 'Sans titre';
+                const genre = document.createElement('p');
+                genre.textContent = oeuvre.genre || 'Musique';
+                const tag = document.createElement('span');
+                tag.className = 'tag-genero';
+                tag.textContent = oeuvre.genre || 'Musique';
+                card.append(cover, titre, genre, tag);
+
+                const audioUrl = safeHttpUrl(oeuvre.audio_url);
+                if (audioUrl) {
+                    const player = document.createElement('audio');
+                    player.controls = true;
+                    player.className = 'player-audio';
+                    const source = document.createElement('source');
+                    source.src = audioUrl;
+                    player.appendChild(source);
+                    card.appendChild(player);
+                } else {
+                    const unavailable = document.createElement('p');
+                    unavailable.textContent = 'Fichier audio indisponible.';
+                    card.appendChild(unavailable);
+                }
+                fragment.appendChild(card);
+            });
+            grid.replaceChildren(fragment);
+        }
+
+        chargerProfilPublic();
+    </script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 
     <script>
