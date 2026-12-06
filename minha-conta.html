@@ -165,8 +165,224 @@
 
     </main>
 
-    <!-- Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <!-- Supabase Auth + Database -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
+    <script>
+        const supabaseClient = window.dskSupabase;
+        let currentUser = null;
+        let currentArtist = null;
+
+        function safeHttpUrl(value) {
+            if (!value) return '';
+            try {
+                const parsed = new URL(value);
+                return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : '';
+            } catch (_) {
+                return '';
+            }
+        }
+
+        function afficherErreur(message) {
+            const zone = document.getElementById('listaMusicasArtista');
+            if (zone) zone.textContent = message;
+        }
+
+        async function initialiserCompte() {
+            if (!supabaseClient) {
+                afficherErreur('Service Supabase indisponible. Rechargez la page.');
+                return;
+            }
+
+            const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+            if (sessionError || !sessionData.session) {
+                window.location.replace('login.html');
+                return;
+            }
+
+            currentUser = sessionData.session.user;
+            await chargerProfil();
+            await chargerMusiques();
+        }
+
+        async function chargerProfil() {
+            const { data, error } = await supabaseClient
+                .from('artist_profiles')
+                .select('id, artist_name, avatar_path, biography')
+                .eq('user_id', currentUser.id)
+                .maybeSingle();
+
+            if (error) throw error;
+            if (!data) {
+                afficherErreur('Votre profil artiste est introuvable. Déconnectez-vous puis reconnectez-vous pour initialiser votre profil.');
+                return;
+            }
+
+            currentArtist = data;
+            const nom = data.artist_name || currentUser.email.split('@')[0];
+            document.getElementById('nomeArtista').textContent = nom;
+            document.getElementById('nomeArtistaInput').value = nom;
+            document.getElementById('bioArtista').value = data.biography || '';
+
+            const avatar = document.getElementById('avatarUser');
+            const avatarUrl = safeHttpUrl(data.avatar_path);
+            if (avatarUrl) {
+                avatar.style.backgroundImage = 'url("' + avatarUrl.replace(/"/g, '%22') + '")';
+                avatar.textContent = '';
+            } else {
+                avatar.textContent = nom.substring(0, 2).toUpperCase();
+            }
+            document.getElementById('fotoPerfilUrl').value = avatarUrl;
+        }
+
+        async function chargerMusiques() {
+            const lista = document.getElementById('listaMusicasArtista');
+            if (!currentArtist) {
+                lista.textContent = 'Aucune fiche artiste associée à ce compte.';
+                return;
+            }
+
+            const { data, error } = await supabaseClient
+                .from('media_items')
+                .select('id, title, genre, publication_status, media_type, created_at')
+                .eq('artist_id', currentArtist.id)
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                lista.textContent = 'Impossible de charger vos œuvres : ' + error.message;
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                const p = document.createElement('p');
+                p.style.cssText = 'color: var(--gris); text-align: center; padding: 20px;';
+                p.textContent = 'Vous n\'avez pas encore de musique.';
+                const button = document.createElement('button');
+                button.textContent = 'Envoyer ma première musique';
+                button.style.cssText = 'background: var(--jaune); color: var(--noir); padding: 10px 20px; border-radius: 8px; border: none; font-weight: 800; cursor: pointer;';
+                button.addEventListener('click', () => mudarAba('divulgacao'));
+                p.appendChild(document.createElement('br'));
+                p.appendChild(document.createElement('br'));
+                p.appendChild(button);
+                lista.replaceChildren(p);
+                return;
+            }
+
+            const table = document.createElement('table');
+            table.className = 'tabela-musicas';
+            const header = document.createElement('tr');
+            ['Œuvre', 'Genre', 'Statut'].forEach(label => {
+                const th = document.createElement('th');
+                th.textContent = label;
+                header.appendChild(th);
+            });
+            table.appendChild(header);
+
+            data.forEach(item => {
+                const row = document.createElement('tr');
+                [item.title, item.genre || '—', item.publication_status].forEach(value => {
+                    const cell = document.createElement('td');
+                    cell.textContent = value || '—';
+                    row.appendChild(cell);
+                });
+                table.appendChild(row);
+            });
+            lista.replaceChildren(table);
+        }
+
+        function mudarAba(aba) {
+            document.querySelectorAll('.pagina').forEach(p => p.classList.remove('ativa'));
+            document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('ativo'));
+            document.getElementById('aba-' + aba).classList.add('ativa');
+
+            const items = document.querySelectorAll('.menu-item');
+            if (aba === 'dashboard') items[0].classList.add('ativo');
+            if (aba === 'divulgacao') items[1].classList.add('ativo');
+            if (aba === 'carteira') items[2].classList.add('ativo');
+            if (aba === 'parametros') items[3].classList.add('ativo');
+        }
+
+        async function enviarMusica(event) {
+            event.preventDefault();
+            if (!currentUser || !currentArtist) {
+                alert('Votre profil artiste doit être initialisé avant une publication.');
+                return;
+            }
+
+            const audioUrl = safeHttpUrl(document.getElementById('audioUrl').value.trim());
+            const coverUrl = safeHttpUrl(document.getElementById('capaUrl').value.trim());
+            const titre = document.getElementById('nomeMusica').value.trim();
+            const genre = document.getElementById('genero').value;
+            const artiste = document.getElementById('nomeArtistaInput').value.trim();
+
+            if (!audioUrl || !titre || !artiste || !genre) {
+                alert('Vérifiez le lien audio et remplissez tous les champs obligatoires.');
+                return;
+            }
+
+            const { error } = await supabaseClient.from('media_items').insert({
+                artist_id: currentArtist.id,
+                submitted_by: currentUser.id,
+                title: titre,
+                media_type: 'audio',
+                genre,
+                audio_url: audioUrl,
+                cover_url: coverUrl || null,
+                publication_status: 'pending'
+            });
+
+            if (error) {
+                alert('Publication impossible : ' + error.message);
+                return;
+            }
+
+            alert('Votre œuvre a été envoyée pour modération.');
+            document.getElementById('nomeMusica').value = '';
+            document.getElementById('audioUrl').value = '';
+            document.getElementById('capaUrl').value = '';
+            document.getElementById('genero').value = '';
+            await chargerMusiques();
+            mudarAba('dashboard');
+        }
+
+        async function salvarPerfil(event) {
+            event.preventDefault();
+            if (!currentUser || !currentArtist) return;
+
+            const foto = safeHttpUrl(document.getElementById('fotoPerfilUrl').value.trim());
+            const bio = document.getElementById('bioArtista').value.trim();
+
+            const { error } = await supabaseClient
+                .from('artist_profiles')
+                .update({ avatar_path: foto || null, biography: bio || null })
+                .eq('id', currentArtist.id);
+
+            if (error) {
+                alert('Mise à jour impossible : ' + error.message);
+                return;
+            }
+
+            alert('Profil mis à jour.');
+            await chargerProfil();
+        }
+
+        async function sair() {
+            const { error } = await supabaseClient.auth.signOut();
+            if (error) {
+                alert('Déconnexion impossible : ' + error.message);
+                return;
+            }
+            localStorage.removeItem('dsk_nome_artista');
+            window.location.href = 'index.html';
+        }
+
+        initialiserCompte().catch(error => {
+            console.error('[DSK] Erreur de chargement du compte :', error);
+            afficherErreur('Erreur de chargement du compte : ' + error.message);
+        });
+    </script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 
