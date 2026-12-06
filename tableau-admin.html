@@ -161,8 +161,8 @@
                     let m = doc.data();
                     let corStatus = m.status === 'Approuvé' ? 'var(--vert)' : (m.status === 'Rejeté' ? 'var(--rouge)' : 'var(--jaune)');
                     let imgCapa = m.capaUrl ? `<img src="${m.capaUrl}" class="mini-capa">` : `<div class="mini-capa" style="display:flex; justify-content:center; align-items:center;"><i class="bi bi-music-note"></i></div>`;
-                    let audioUrl = m.audioUrl || "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
-                    let player = `<audio controls class="player-mini"><source src="${audioUrl}" type="audio/mpeg"></audio>`;
+                    let audioUrl = typeof m.audioUrl === 'string' ? m.audioUrl.trim() : '';
+                    let player = audioUrl ? `<audio controls class="player-mini"><source src="${audioUrl}" type="audio/mpeg"></audio>` : '<span>Audio indisponible</span>';
 
                     html += `
                         <tr>
