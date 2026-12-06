@@ -224,12 +224,18 @@ using (publication_status = 'published' or user_id = (select auth.uid()) or publ
 
 create policy "artist creates own profile"
 on public.artist_profiles for insert to authenticated
-with check (user_id = (select auth.uid()));
+with check (
+  user_id = (select auth.uid())
+  and publication_status in ('draft', 'pending')
+);
 
 create policy "artist updates own profile"
 on public.artist_profiles for update to authenticated
 using (user_id = (select auth.uid()) or public.has_role('admin'))
-with check (user_id = (select auth.uid()) or public.has_role('admin'));
+with check (
+  (user_id = (select auth.uid()) and publication_status in ('draft', 'pending'))
+  or public.has_role('admin')
+);
 
 create policy "approved media is public"
 on public.media_items for select to anon, authenticated
@@ -244,6 +250,7 @@ create policy "artist submits own media"
 on public.media_items for insert to authenticated
 with check (
   submitted_by = (select auth.uid())
+  and publication_status in ('draft', 'pending')
   and exists (
     select 1 from public.artist_profiles ap
     where ap.id = artist_id and ap.user_id = (select auth.uid())
@@ -304,6 +311,7 @@ create policy "artist creates own campaigns"
 on public.promotion_campaigns for insert to authenticated
 with check (
   created_by = (select auth.uid())
+  and status = 'draft'
   and exists (
     select 1 from public.artist_profiles ap
     where ap.id = artist_id and ap.user_id = (select auth.uid())
