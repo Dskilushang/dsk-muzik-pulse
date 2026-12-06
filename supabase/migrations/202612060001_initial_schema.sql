@@ -52,6 +52,8 @@ create table if not exists public.media_items (
   storage_bucket text,
   storage_path text,
   cover_path text,
+  audio_url text,
+  cover_url text,
   duration_seconds integer check (duration_seconds is null or duration_seconds >= 0),
   publication_status text not null default 'pending'
     check (publication_status in ('draft', 'pending', 'approved', 'rejected', 'suspended')),
