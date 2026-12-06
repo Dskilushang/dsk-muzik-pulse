@@ -73,13 +73,13 @@
         <div class="grid-cards" id="sec-dashboard">
             <div class="card"><p>Total Artistes</p><h3 id="totalArtistas">0</h3></div>
             <div class="card jaune"><p>Divulgações</p><h3 id="totalDivulgacoes">0</h3></div>
-            <div class="card verde"><p>Revenus (Kz)</p><h3>0</h3></div>
+            <div class="card verde"><p>Paiements en attente d'intégration sécurisée</p><h3>—</h3></div>
         </div>
 
-        <h2 class="secao-titulo" id="sec-artistes">💰 Demandes de Paiement (Artistes)</h2>
+        <h2 class="secao-titulo" id="sec-artistes">👥 Gestion des profils artistes</h2>
         <table class="tabela">
             <thead>
-                <tr><th>Email Artiste</th><th>Plan</th><th>Statut</th><th>Actions</th></tr>
+                <tr><th>Artiste</th><th>Identifiant</th><th>Statut</th><th>Actions</th></tr>
             </thead>
             <tbody id="tabelaArtistas">
                 <tr><td colspan="4" style="text-align: center; padding: 30px;">Chargement...</td></tr>
@@ -97,8 +97,218 @@
         </table>
     </main>
 
-    <!-- Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <!-- Supabase Auth + Database -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
+    <script>
+        const supabaseClient = window.dskSupabase;
+
+        function cellule(texte) {
+            const td = document.createElement('td');
+            td.textContent = texte == null || texte === '' ? '—' : String(texte);
+            return td;
+        }
+
+        function boutonAction(label, classe, action) {
+            const button = document.createElement('button');
+            button.className = 'btn-acao ' + classe;
+            button.textContent = label;
+            button.addEventListener('click', action);
+            return button;
+        }
+
+        async function verifierAdmin() {
+            const { data: sessionData } = await supabaseClient.auth.getSession();
+            if (!sessionData.session) {
+                window.location.replace('espace-admin.html');
+                return false;
+            }
+            const { data: autorise, error } = await supabaseClient.rpc('has_role', {
+                required_role: 'admin'
+            });
+            if (error || autorise !== true) {
+                await supabaseClient.auth.signOut();
+                window.location.replace('espace-admin.html');
+                return false;
+            }
+            return true;
+        }
+
+        async function chargerArtistes() {
+            const tbody = document.getElementById('tabelaArtistas');
+            const { data, error } = await supabaseClient
+                .from('artist_profiles')
+                .select('id, user_id, artist_name, slug, publication_status, created_at')
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                tbody.replaceChildren();
+                const row = document.createElement('tr');
+                const cell = cellule('Erreur de chargement : ' + error.message);
+                cell.colSpan = 4;
+                row.appendChild(cell);
+                tbody.appendChild(row);
+                return;
+            }
+
+            document.getElementById('totalArtistas').textContent = data.length;
+            tbody.replaceChildren();
+            if (!data.length) {
+                const row = document.createElement('tr');
+                const cell = cellule('Aucun artiste inscrit.');
+                cell.colSpan = 4;
+                row.appendChild(cell);
+                tbody.appendChild(row);
+                return;
+            }
+
+            data.forEach(artist => {
+                const row = document.createElement('tr');
+                row.appendChild(cellule(artist.artist_name));
+                row.appendChild(cellule(artist.slug));
+                row.appendChild(cellule(artist.publication_status));
+                const actions = document.createElement('td');
+                if (artist.publication_status !== 'published') {
+                    actions.appendChild(boutonAction('Publier', 'btn-validar', () => changerStatutArtiste(artist.id, 'published')));
+                }
+                if (artist.publication_status !== 'rejected') {
+                    actions.appendChild(boutonAction('Refuser', 'btn-rejeitar', () => changerStatutArtiste(artist.id, 'rejected')));
+                }
+                row.appendChild(actions);
+                tbody.appendChild(row);
+            });
+        }
+
+        async function changerStatutArtiste(id, status) {
+            const confirmation = status === 'published'
+                ? 'Publier ce profil artiste ?'
+                : 'Refuser ce profil artiste ?';
+            if (!confirm(confirmation)) return;
+            const { error } = await supabaseClient
+                .from('artist_profiles')
+                .update({ publication_status: status })
+                .eq('id', id);
+            if (error) {
+                alert('Modification refusée : ' + error.message);
+                return;
+            }
+            await chargerArtistes();
+        }
+
+        async function chargerOeuvres() {
+            const tbody = document.getElementById('tabelaDivulgacoes');
+            const { data, error } = await supabaseClient
+                .from('media_items')
+                .select('id, title, genre, publication_status, audio_url, cover_url, artist_profiles!inner(artist_name)')
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                tbody.replaceChildren();
+                const row = document.createElement('tr');
+                const cell = cellule('Erreur de chargement : ' + error.message);
+                cell.colSpan = 5;
+                row.appendChild(cell);
+                tbody.appendChild(row);
+                return;
+            }
+
+            document.getElementById('totalDivulgacoes').textContent = data.length;
+            tbody.replaceChildren();
+            if (!data.length) {
+                const row = document.createElement('tr');
+                const cell = cellule('Aucune œuvre envoyée.');
+                cell.colSpan = 5;
+                row.appendChild(cell);
+                tbody.appendChild(row);
+                return;
+            }
+
+            data.forEach(item => {
+                const row = document.createElement('tr');
+                const preview = document.createElement('td');
+                const coverUrl = item.cover_url;
+                if (coverUrl && /^https?:\/\//i.test(coverUrl)) {
+                    const img = document.createElement('img');
+                    img.src = coverUrl;
+                    img.alt = 'Couverture';
+                    img.className = 'mini-capa';
+                    img.referrerPolicy = 'no-referrer';
+                    preview.appendChild(img);
+                } else {
+                    preview.textContent = '—';
+                }
+                if (item.audio_url && /^https?:\/\//i.test(item.audio_url)) {
+                    const audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.className = 'player-mini';
+                    const source = document.createElement('source');
+                    source.src = item.audio_url;
+                    audio.appendChild(source);
+                    preview.appendChild(audio);
+                }
+                row.appendChild(preview);
+                row.appendChild(cellule(item.title));
+                row.appendChild(cellule(item.artist_profiles?.artist_name));
+                row.appendChild(cellule(item.publication_status));
+
+                const actions = document.createElement('td');
+                if (item.publication_status !== 'approved') {
+                    actions.appendChild(boutonAction('Approuver', 'btn-aprovar', () => changerStatutOeuvre(item.id, 'approved')));
+                }
+                if (item.publication_status !== 'rejected') {
+                    actions.appendChild(boutonAction('Rejeter', 'btn-rejeitar', () => changerStatutOeuvre(item.id, 'rejected')));
+                }
+                row.appendChild(actions);
+                tbody.appendChild(row);
+            });
+        }
+
+        async function changerStatutOeuvre(id, status) {
+            if (!confirm(status === 'approved' ? 'Approuver et publier cette œuvre ?' : 'Rejeter cette œuvre ?')) return;
+            const changements = {
+                publication_status: status,
+                published_at: status === 'approved' ? new Date().toISOString() : null
+            };
+            const { error } = await supabaseClient
+                .from('media_items')
+                .update(changements)
+                .eq('id', id);
+            if (error) {
+                alert('Modification refusée : ' + error.message);
+                return;
+            }
+            await chargerOeuvres();
+        }
+
+        async function sairAdmin() {
+            await supabaseClient.auth.signOut();
+            window.location.href = 'espace-admin.html';
+        }
+
+        async function initialiserAdmin() {
+            if (!supabaseClient) {
+                alert('Service Supabase indisponible.');
+                window.location.replace('espace-admin.html');
+                return;
+            }
+            if (!await verifierAdmin()) return;
+            await Promise.all([chargerArtistes(), chargerOeuvres()]);
+        }
+
+        document.querySelectorAll('.menu-item').forEach(anchor => {
+            anchor.addEventListener('click', function () {
+                document.querySelectorAll('.menu-item').forEach(item => item.classList.remove('ativo'));
+                this.classList.add('ativo');
+            });
+        });
+
+        initialiserAdmin().catch(error => {
+            console.error('[DSK] Erreur administration :', error);
+            alert('Erreur de chargement du tableau de bord : ' + error.message);
+        });
+    </script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 
     <script>
