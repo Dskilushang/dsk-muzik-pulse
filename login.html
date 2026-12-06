@@ -120,6 +120,7 @@
                 .upsert({
                     user_id: user.id,
                     display_name: nom,
+                    email: user.email,
                     preferred_language: 'fr'
                 }, { onConflict: 'user_id' });
 
