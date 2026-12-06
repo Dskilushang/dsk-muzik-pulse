@@ -89,8 +89,148 @@
         <a href="index.html" class="voltar-link">← Retour à l'accueil</a>
     </div>
 
-    <!-- Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <!-- Supabase Auth + base de données -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
+    <script>
+        const supabaseClient = window.dskSupabase;
+
+        function afficherMessage(elemento, tipo, texto) {
+            elemento.className = 'mensagem ' + tipo;
+            elemento.textContent = texto;
+        }
+
+        function slugArtiste(nome, userId) {
+            const base = (nome || 'artiste')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-|-$/g, '') || 'artiste';
+            return base + '-' + userId.slice(0, 8);
+        }
+
+        async function assurerProfils(user, nomSaisi) {
+            const nom = nomSaisi || user.user_metadata?.display_name || user.email.split('@')[0];
+
+            const { error: profilErreur } = await supabaseClient
+                .from('user_profiles')
+                .upsert({
+                    user_id: user.id,
+                    display_name: nom,
+                    preferred_language: 'fr'
+                }, { onConflict: 'user_id' });
+
+            if (profilErreur) throw profilErreur;
+
+            const { data: artiste, error: lectureErreur } = await supabaseClient
+                .from('artist_profiles')
+                .select('id')
+                .eq('user_id', user.id)
+                .maybeSingle();
+
+            if (lectureErreur) throw lectureErreur;
+
+            if (!artiste) {
+                const { error: creationErreur } = await supabaseClient
+                    .from('artist_profiles')
+                    .insert({
+                        user_id: user.id,
+                        artist_name: nom,
+                        slug: slugArtiste(nom, user.id),
+                        publication_status: 'pending'
+                    });
+                if (creationErreur) throw creationErreur;
+            }
+
+            localStorage.setItem('dsk_nome_artista', nom);
+        }
+
+        async function fazerLogin() {
+            const email = document.getElementById('loginEmail').value.trim();
+            const senha = document.getElementById('loginSenha').value;
+            const msg = document.getElementById('msgLogin');
+
+            if (!email || !senha) {
+                afficherMessage(msg, 'erro', 'Veuillez remplir tous les champs.');
+                return;
+            }
+
+            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: senha });
+            if (error) {
+                afficherMessage(msg, 'erro', 'Connexion impossible : ' + error.message);
+                return;
+            }
+
+            try {
+                await assurerProfils(data.user);
+                afficherMessage(msg, 'sucesso', 'Connexion réussie ! Redirection...');
+                window.location.href = 'minha-conta.html';
+            } catch (profileError) {
+                afficherMessage(msg, 'erro', 'Compte connecté, mais profil non initialisé : ' + profileError.message);
+            }
+        }
+
+        async function fazerCadastro() {
+            const nome = document.getElementById('cadNome').value.trim();
+            const email = document.getElementById('cadEmail').value.trim();
+            const senha = document.getElementById('cadSenha').value;
+            const msg = document.getElementById('msgCadastro');
+
+            if (!nome || !email || !senha) {
+                afficherMessage(msg, 'erro', 'Veuillez remplir tous les champs.');
+                return;
+            }
+            if (senha.length < 8) {
+                afficherMessage(msg, 'erro', 'Le mot de passe doit contenir au moins 8 caractères.');
+                return;
+            }
+
+            const { data, error } = await supabaseClient.auth.signUp({
+                email,
+                password: senha,
+                options: { data: { display_name: nome } }
+            });
+
+            if (error) {
+                afficherMessage(msg, 'erro', 'Création du compte impossible : ' + error.message);
+                return;
+            }
+
+            if (!data.session || !data.user) {
+                afficherMessage(msg, 'sucesso', 'Compte créé. Vérifiez votre e-mail pour confirmer votre adresse, puis connectez-vous.');
+                mudarTab('login');
+                document.getElementById('loginEmail').value = email;
+                return;
+            }
+
+            try {
+                await assurerProfils(data.user, nome);
+                afficherMessage(msg, 'sucesso', 'Compte créé avec succès ! Redirection...');
+                window.location.href = 'minha-conta.html';
+            } catch (profileError) {
+                afficherMessage(msg, 'erro', 'Compte créé, mais profil non initialisé : ' + profileError.message);
+            }
+        }
+
+        function mudarTab(tipo) {
+            document.querySelectorAll('.tab').forEach(function(tab) { tab.classList.remove('ativo'); });
+            document.querySelectorAll('.formulario').forEach(function(form) { form.classList.remove('ativo'); });
+            if (tipo === 'login') {
+                document.querySelectorAll('.tab')[0].classList.add('ativo');
+                document.getElementById('form-login').classList.add('ativo');
+            } else {
+                document.querySelectorAll('.tab')[1].classList.add('ativo');
+                document.getElementById('form-cadastro').classList.add('ativo');
+            }
+        }
+
+        if (!supabaseClient) {
+            afficherMessage(document.getElementById('msgLogin'), 'erro', 'Service Supabase indisponible. Rechargez la page.');
+        }
+    </script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 
