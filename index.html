@@ -131,7 +131,7 @@
     <section class="hero" id="accueil">
         <div class="hero-content">
             <h1>Le pouls de la <span>musique</span> angolaise.</h1>
-            <p>La plateforme ultime pour les artistes indépendants. Partagez votre musique et gagnez de l'argent réel.</p>
+            <p>La plateforme de découverte et de promotion des artistes indépendants. Publiez vos œuvres et développez votre audience.</p>
             <div class="hero-buttons">
                 <a href="#plans" class="btn btn-jaune">Devenir Artiste</a>
                 <a href="#ouvir" class="btn btn-contour">Écouter les hits</a>
@@ -186,16 +186,16 @@
                 <ul>
                     <li><a href="https://wa.me/244945125149">WhatsApp : +244 945 125 149</a></li>
                     <li><a href="mailto:danielkilusisa@gmail.com">danielkilusisa@gmail.com</a></li>
-                    <li><a href="termos.html" style="color: var(--jaune); font-weight: bold;">Conditions & Confidentialité</a></li>
+                    <li><a href="termos.html" style="color: var(--jaune-neon); font-weight: bold;">Conditions & Confidentialité</a></li>
                 </ul>
                 <div class="footer-col">
     <h4>Contact</h4>
     <ul>
         <li><a href="https://wa.me/244945125149" target="_blank">WhatsApp : +244 945 125 149</a></li>
         <li><a href="mailto:danielkilusisa@gmail.com">danielkilusisa@gmail.com</a></li>
-        <li><a href="termos.html" style="color: var(--jaune); font-weight: bold;">Conditions & Confidentialité</a></li>
+        <li><a href="termos.html" style="color: var(--jaune-neon); font-weight: bold;">Conditions & Confidentialité</a></li>
         <!-- LA NOUVELLE LIGNE EST ICI -->
-        <li><a href="espace-admin.html" style="color: var(--rouge); font-weight: bold;">🔒 Espace Admin</a></li>
+        <li><a href="espace-admin.html" style="color: var(--rouge-neon); font-weight: bold;">🔒 Espace Admin</a></li>
     </ul>
                 </div>
             </div>
@@ -256,7 +256,7 @@
                     let m = doc.data();
                     let styleCapa = m.capaUrl ? `background-image: url('${m.capaUrl}');` : '';
                     let iconeCapa = m.capaUrl ? '' : '<i class="bi bi-music-note-beamed"></i>';
-                    let lienAudio = m.audioUrl ? m.audioUrl : "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
+                    let lienAudio = typeof m.audioUrl === 'string' ? m.audioUrl.trim() : '';
 
                     // NOUVEAU : On ajoute le bouton "Soutenir" avec l'appel à la fonction abrirMimo()
                     html += `
@@ -268,15 +268,13 @@
                                 <h3>${m.titulo}</h3>
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 5px;">
                                     <p style="margin: 0;">${m.artista}</p>
-                                    <a href="artista.html?nome=${m.artista}" class="btn-profil">Voir Profil</a>
+                                    <a href="artistas.html?nome=${encodeURIComponent(m.artista || '')}" class="btn-profil">Voir Profil</a>
                                 </div>
                                 <span class="tag-genero">${m.genero}</span>
                             </div>
-                            <audio controls class="player-audio">
-                                <source src="${lienAudio}" type="audio/mpeg">
-                            </audio>
+                            ${lienAudio ? `<audio controls class="player-audio"><source src="${lienAudio}" type="audio/mpeg"></audio>` : '<p class="audio-indisponible">Fichier audio indisponible.</p>'}
                             <div class="acoes-musica">
-                                <a href="${lienAudio}" download class="btn btn-jaune"><i class="bi bi-download"></i> Télécharger</a>
+                                ${lienAudio ? `<a href="${lienAudio}" download class="btn btn-jaune"><i class="bi bi-download"></i> Télécharger</a>` : ''}
                                 <button class="btn btn-rouge" onclick="abrirMimo('${m.artista}')"><i class="bi bi-gift-fill"></i> Soutenir</button>
                             </div>
                         </div>
