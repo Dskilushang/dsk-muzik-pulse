@@ -18,6 +18,7 @@ $$;
 create table if not exists public.user_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text,
+  email text,
   country_code text,
   preferred_language text not null default 'fr',
   created_at timestamptz not null default now(),
