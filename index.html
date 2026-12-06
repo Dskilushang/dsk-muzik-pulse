@@ -215,8 +215,146 @@
         </div>
     </div>
 
-    <!-- Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <!-- Supabase Database -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
+    <script>
+        const supabaseClient = window.dskSupabase;
+
+        if (localStorage.getItem('dsk_nome_artista')) {
+            const btn = document.getElementById('btnHeaderAuth');
+            if (btn) {
+                btn.textContent = 'Mon Compte';
+                btn.href = 'minha-conta.html';
+            }
+        }
+
+        function safeHttpUrl(value) {
+            if (!value) return '';
+            try {
+                const parsed = new URL(value);
+                return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : '';
+            } catch (_) {
+                return '';
+            }
+        }
+
+        function ouvrirMimo(nomArtiste) {
+            document.getElementById('nomeArtistaMimo').textContent = nomArtiste || "l'artiste";
+            document.getElementById('modalMimo').classList.add('ativo');
+        }
+
+        function fecharModal() {
+            document.getElementById('modalMimo').classList.remove('ativo');
+        }
+
+        async function chargerCataloguePublic() {
+            const grid = document.getElementById('gridMusicasPublicas');
+            if (!supabaseClient) {
+                grid.textContent = 'Le catalogue est temporairement indisponible.';
+                return;
+            }
+
+            const { data, error } = await supabaseClient
+                .from('media_items')
+                .select('id, title, genre, audio_url, cover_url, artist_profiles!inner(artist_name, slug)')
+                .eq('publication_status', 'approved')
+                .eq('artist_profiles.publication_status', 'published')
+                .order('published_at', { ascending: false });
+
+            if (error) {
+                console.error('[DSK] Catalogue Supabase :', error);
+                grid.textContent = 'Impossible de charger le catalogue musical.';
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                grid.textContent = 'Aucune musique approuvée pour le moment. Revenez bientôt !';
+                return;
+            }
+
+            const fragment = document.createDocumentFragment();
+            data.forEach(musique => {
+                const artiste = musique.artist_profiles?.artist_name || 'Artiste';
+                const audioUrl = safeHttpUrl(musique.audio_url);
+                const coverUrl = safeHttpUrl(musique.cover_url);
+                const card = document.createElement('article');
+                card.className = 'card-musica';
+
+                const cover = document.createElement('div');
+                cover.className = 'capa-musica';
+                if (coverUrl) {
+                    cover.style.backgroundImage = 'url("' + coverUrl.replace(/"/g, '%22') + '")';
+                } else {
+                    const icon = document.createElement('i');
+                    icon.className = 'bi bi-music-note-beamed';
+                    cover.appendChild(icon);
+                }
+
+                const info = document.createElement('div');
+                info.className = 'info-musica';
+                const title = document.createElement('h3');
+                title.textContent = musique.title || 'Sans titre';
+                const artistLine = document.createElement('div');
+                artistLine.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-top:5px;';
+                const artistName = document.createElement('p');
+                artistName.style.margin = '0';
+                artistName.textContent = artiste;
+                const profileLink = document.createElement('a');
+                profileLink.className = 'btn-profil';
+                profileLink.href = 'artistas.html?slug=' + encodeURIComponent(musique.artist_profiles?.slug || '');
+                profileLink.textContent = 'Voir Profil';
+                artistLine.append(artistName, profileLink);
+                const genre = document.createElement('span');
+                genre.className = 'tag-genero';
+                genre.textContent = musique.genre || 'Musique';
+                info.append(title, artistLine, genre);
+
+                card.append(cover, info);
+                if (audioUrl) {
+                    const player = document.createElement('audio');
+                    player.controls = true;
+                    player.className = 'player-audio';
+                    const source = document.createElement('source');
+                    source.src = audioUrl;
+                    player.appendChild(source);
+                    card.appendChild(player);
+                } else {
+                    const unavailable = document.createElement('p');
+                    unavailable.className = 'audio-indisponible';
+                    unavailable.textContent = 'Fichier audio indisponible.';
+                    card.appendChild(unavailable);
+                }
+
+                const actions = document.createElement('div');
+                actions.className = 'acoes-musica';
+                if (audioUrl) {
+                    const download = document.createElement('a');
+                    download.href = audioUrl;
+                    download.download = '';
+                    download.className = 'btn btn-jaune';
+                    download.textContent = 'Télécharger';
+                    actions.appendChild(download);
+                }
+                const support = document.createElement('button');
+                support.className = 'btn btn-rouge';
+                support.textContent = 'Soutenir';
+                support.addEventListener('click', () => ouvrirMimo(artiste));
+                actions.appendChild(support);
+                card.appendChild(actions);
+                fragment.appendChild(card);
+            });
+            grid.replaceChildren(fragment);
+        }
+
+        document.getElementById('modalMimo').addEventListener('click', function(event) {
+            if (event.target === this) fecharModal();
+        });
+
+        chargerCataloguePublic();
+    </script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 
     <script>
