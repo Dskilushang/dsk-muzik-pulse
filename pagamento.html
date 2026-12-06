@@ -79,8 +79,89 @@
         <a href="minha-conta.html" class="voltar">← Retour au tableau de bord</a>
     </div>
 
-    <!-- Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <!-- Supabase Auth + enregistrement des demandes de paiement -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
+    <script>
+        const supabaseClient = window.dskSupabase;
+        const urlParams = new URLSearchParams(window.location.search);
+        const planoId = urlParams.get('plano') || 'viral';
+        const planos = {
+            start: { nome: 'Start', preco: 'Gratuit', amountMinor: 0 },
+            viral: { nome: 'Viral', preco: '25.000 Kz / mois', amountMinor: 2500000 },
+            lenda: { nome: 'Lenda', preco: '40.000 Kz / mois', amountMinor: 4000000 }
+        };
+        const planoAtual = planos[planoId] || planos.viral;
+        let metodoSelecionado = null;
+
+        document.getElementById('nomePlano').textContent = 'Plan ' + planoAtual.nome;
+        document.getElementById('precoPlano').textContent = planoAtual.preco;
+
+        if (planoId === 'start') {
+            document.querySelectorAll('.metodo').forEach(element => element.style.display = 'none');
+            document.querySelector('p[style*="Choisissez votre méthode"]')?.remove();
+            document.getElementById('btnPagar').disabled = true;
+            document.getElementById('btnPagar').textContent = 'Le plan gratuit sera activé depuis votre compte';
+        }
+
+        function selecionarMetodo(elemento, nome, numero, titular) {
+            metodoSelecionado = nome;
+            document.querySelectorAll('.metodo').forEach(m => m.classList.remove('ativo'));
+            elemento.classList.add('ativo');
+            document.getElementById('detalhePagamento').classList.add('ativo');
+            document.getElementById('numeroPagamento').textContent = numero;
+            document.getElementById('titularPagamento').textContent = titular;
+            const btn = document.getElementById('btnPagar');
+            btn.disabled = false;
+            btn.textContent = "J'ai effectué le paiement";
+        }
+
+        async function pagar() {
+            if (!supabaseClient) {
+                alert('Service Supabase indisponible.');
+                return;
+            }
+            if (planoId === 'start') {
+                alert('Le plan gratuit ne nécessite aucun paiement. La gestion de son activation sera disponible dans votre compte.');
+                return;
+            }
+            const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+            if (sessionError || !sessionData.session) {
+                alert('Connectez-vous avant de soumettre une demande de paiement.');
+                window.location.href = 'login.html';
+                return;
+            }
+            if (!metodoSelecionado) {
+                alert('Sélectionnez une méthode de paiement.');
+                return;
+            }
+
+            const btn = document.getElementById('btnPagar');
+            btn.disabled = true;
+            btn.textContent = 'Enregistrement...';
+
+            const { error } = await supabaseClient.from('payment_transactions').insert({
+                user_id: sessionData.session.user.id,
+                plan_code: planoId,
+                amount_minor: planoAtual.amountMinor,
+                currency_code: 'AOA',
+                provider: metodoSelecionado,
+                status: 'pending'
+            });
+
+            if (error) {
+                alert('Impossible d’enregistrer la demande : ' + error.message);
+                btn.disabled = false;
+                btn.textContent = "J'ai effectué le paiement";
+                return;
+            }
+
+            alert('Votre demande a été enregistrée dans Supabase avec le statut « en attente ». Votre abonnement ne sera pas activé avant vérification réelle de la réception du paiement.');
+            window.location.href = 'minha-conta.html';
+        }
+    </script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 
