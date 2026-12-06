@@ -150,7 +150,7 @@
                 } else {
                     let html = '';
                     musicasAprovadas.forEach((m) => {
-                        let lienAudio = m.audioUrl || "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
+                        let lienAudio = typeof m.audioUrl === 'string' ? m.audioUrl.trim() : '';
                         let styleCapa = m.capaUrl ? `background-image: url('${m.capaUrl}');` : '';
                         let iconeCapa = m.capaUrl ? '' : '<i class="bi bi-music-note-beamed"></i>';
 
@@ -160,9 +160,7 @@
                                 <h3>${m.titulo}</h3>
                                 <p>${m.genero}</p>
                                 <span class="tag-genero">${m.genero}</span>
-                                <audio controls class="player-audio">
-                                    <source src="${lienAudio}" type="audio/mpeg">
-                                </audio>
+                                ${lienAudio ? `<audio controls class="player-audio"><source src="${lienAudio}" type="audio/mpeg"></audio>` : '<p>Fichier audio indisponible.</p>'}
                             </div>
                         `;
                     });
