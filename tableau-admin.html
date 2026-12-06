@@ -178,7 +178,7 @@
                 }
                 row.appendChild(actions);
                 tbody.appendChild(row);
-            });
+            }
         }
 
         async function changerStatutArtiste(id, status) {
@@ -201,7 +201,7 @@
             const tbody = document.getElementById('tabelaDivulgacoes');
             const { data, error } = await supabaseClient
                 .from('media_items')
-                .select('id, title, genre, publication_status, audio_url, cover_url, artist_profiles!inner(artist_name)')
+                .select('id, title, genre, publication_status, audio_url, cover_url, storage_bucket, storage_path, cover_path, artist_profiles!inner(artist_name)')
                 .order('created_at', { ascending: false });
 
             if (error) {
@@ -225,10 +225,14 @@
                 return;
             }
 
-            data.forEach(item => {
+            for (const item of data) {
                 const row = document.createElement('tr');
                 const preview = document.createElement('td');
-                const coverUrl = item.cover_url;
+                let coverUrl = item.cover_url;
+                if (!coverUrl && item.storage_bucket === 'dsk-media' && item.cover_path) {
+                    const { data: signedCover } = await supabaseClient.storage.from('dsk-media').createSignedUrl(item.cover_path, 3600);
+                    coverUrl = signedCover?.signedUrl || '';
+                }
                 if (coverUrl && /^https?:\/\//i.test(coverUrl)) {
                     const img = document.createElement('img');
                     img.src = coverUrl;
@@ -239,12 +243,17 @@
                 } else {
                     preview.textContent = '—';
                 }
-                if (item.audio_url && /^https?:\/\//i.test(item.audio_url)) {
+                let audioUrl = item.audio_url;
+                if (!audioUrl && item.storage_bucket === 'dsk-media' && item.storage_path) {
+                    const { data: signedAudio } = await supabaseClient.storage.from('dsk-media').createSignedUrl(item.storage_path, 3600);
+                    audioUrl = signedAudio?.signedUrl || '';
+                }
+                if (audioUrl && /^https?:\/\//i.test(audioUrl)) {
                     const audio = document.createElement('audio');
                     audio.controls = true;
                     audio.className = 'player-mini';
                     const source = document.createElement('source');
-                    source.src = item.audio_url;
+                    source.src = audioUrl;
                     audio.appendChild(source);
                     preview.appendChild(audio);
                 }
