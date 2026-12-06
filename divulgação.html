@@ -96,7 +96,12 @@
         <a href="minha-conta.html" class="voltar">← Retour au tableau de bord</a>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="assets/js/supabase-config.js"></script>
+    <script src="assets/js/supabase-client.js"></script>
+
     <script>
+        const supabaseClient = window.dskSupabase;
         function mostrarNomeArquivo(input) {
             if (input.files && input.files[0]) {
                 document.getElementById('audioNome').textContent = input.files[0].name;
@@ -108,12 +113,105 @@
             }
         }
 
-        function enviarMusica(e) {
-            e.preventDefault(); // Empêche le rechargement de la page
-            // Pour l'instant, on simule l'envoi avec une alerte
-            alert("Musique envoyée avec succès ! (Simulation)\n\nDans la prochaine étape, nous l'enverrons vraiment sur Firebase Storage.");
-            window.location.href = 'minha-conta.html';
+        async function enviarMusica(e) {
+            e.preventDefault();
+            const form = document.getElementById('formDivulgacao');
+            const audioFile = document.getElementById('audioFile').files[0];
+            const coverFile = document.getElementById('capaFile').files[0];
+            const titre = document.getElementById('nomeMusica').value.trim();
+            const genre = document.getElementById('genero').value;
+            const button = form.querySelector('button[type="submit"]');
+
+            if (!supabaseClient) {
+                alert('Service Supabase indisponible.');
+                return;
+            }
+            if (!audioFile || audioFile.size > 50 * 1024 * 1024) {
+                alert('Choisissez un fichier audio valide de 50 Mo maximum.');
+                return;
+            }
+            const audioTypes = ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/aac'];
+            if (audioFile.type && !audioTypes.includes(audioFile.type)) {
+                alert('Format audio non pris en charge. Utilisez MP3, WAV ou M4A.');
+                return;
+            }
+            if (coverFile && coverFile.size > 5 * 1024 * 1024) {
+                alert('La couverture ne doit pas dépasser 5 Mo.');
+                return;
+            }
+            if (!titre || !genre) {
+                alert('Remplissez le titre et le genre musical.');
+                return;
+            }
+
+            const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+            if (sessionError || !sessionData.session) {
+                alert('Connectez-vous avant de publier une œuvre.');
+                window.location.href = 'login.html';
+                return;
+            }
+            const user = sessionData.session.user;
+            const { data: artiste, error: artisteErreur } = await supabaseClient
+                .from('artist_profiles')
+                .select('id, artist_name')
+                .eq('user_id', user.id)
+                .maybeSingle();
+
+            if (artisteErreur || !artiste) {
+                alert('Votre profil artiste est introuvable. Connectez-vous à nouveau ou contactez l’administration.');
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = 'Téléversement en cours...';
+            const extensionAudio = (audioFile.name.split('.').pop() || 'mp3').toLowerCase();
+            const audioPath = user.id + '/' + crypto.randomUUID() + '.' + extensionAudio;
+            let coverPath = null;
+
+            try {
+                const { error: audioError } = await supabaseClient.storage
+                    .from('dsk-media')
+                    .upload(audioPath, audioFile, { upsert: false, contentType: audioFile.type || 'application/octet-stream' });
+                if (audioError) throw audioError;
+
+                const audioUrl = supabaseClient.storage.from('dsk-media').getPublicUrl(audioPath).data.publicUrl;
+                let coverUrl = null;
+
+                if (coverFile) {
+                    const extensionCover = (coverFile.name.split('.').pop() || 'jpg').toLowerCase();
+                    coverPath = user.id + '/' + crypto.randomUUID() + '.' + extensionCover;
+                    const { error: coverError } = await supabaseClient.storage
+                        .from('dsk-media')
+                        .upload(coverPath, coverFile, { upsert: false, contentType: coverFile.type || 'image/jpeg' });
+                    if (coverError) throw coverError;
+                    coverUrl = supabaseClient.storage.from('dsk-media').getPublicUrl(coverPath).data.publicUrl;
+                }
+
+                const { error: insertError } = await supabaseClient.from('media_items').insert({
+                    artist_id: artiste.id,
+                    submitted_by: user.id,
+                    title: titre,
+                    media_type: 'audio',
+                    genre: genre,
+                    storage_bucket: 'dsk-media',
+                    storage_path: audioPath,
+                    cover_path: coverPath,
+                    audio_url: audioUrl,
+                    cover_url: coverUrl,
+                    publication_status: 'pending'
+                });
+                if (insertError) throw insertError;
+
+                alert('Votre œuvre a été téléversée dans Supabase Storage et envoyée à la modération.');
+                window.location.href = 'minha-conta.html';
+            } catch (error) {
+                console.error('[DSK] Erreur de publication :', error);
+                alert('Échec du téléversement : ' + error.message);
+                button.disabled = false;
+                button.textContent = 'Envoyer la Musique';
+            }
         }
+
     </script>
     
     <!-- Bootstrap Icons pour les icônes -->
