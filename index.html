@@ -259,7 +259,7 @@
 
             const { data, error } = await supabaseClient
                 .from('media_items')
-                .select('id, title, genre, audio_url, cover_url, artist_profiles!inner(artist_name, slug)')
+                .select('id, title, genre, audio_url, cover_url, storage_bucket, storage_path, cover_path, artist_profiles!inner(artist_name, slug)')
                 .eq('publication_status', 'approved')
                 .eq('artist_profiles.publication_status', 'published')
                 .order('published_at', { ascending: false });
@@ -276,10 +276,18 @@
             }
 
             const fragment = document.createDocumentFragment();
-            data.forEach(musique => {
+            for (const musique of data) {
                 const artiste = musique.artist_profiles?.artist_name || 'Artiste';
-                const audioUrl = safeHttpUrl(musique.audio_url);
-                const coverUrl = safeHttpUrl(musique.cover_url);
+                let audioUrl = safeHttpUrl(musique.audio_url);
+                if (!audioUrl && musique.storage_bucket === 'dsk-media' && musique.storage_path) {
+                    const { data: audioSigned } = await supabaseClient.storage.from('dsk-media').createSignedUrl(musique.storage_path, 3600);
+                    audioUrl = audioSigned?.signedUrl || '';
+                }
+                let coverUrl = safeHttpUrl(musique.cover_url);
+                if (!coverUrl && musique.storage_bucket === 'dsk-media' && musique.cover_path) {
+                    const { data: coverSigned } = await supabaseClient.storage.from('dsk-media').createSignedUrl(musique.cover_path, 3600);
+                    coverUrl = coverSigned?.signedUrl || '';
+                }
                 const card = document.createElement('article');
                 card.className = 'card-musica';
 
@@ -345,7 +353,7 @@
                 actions.appendChild(support);
                 card.appendChild(actions);
                 fragment.appendChild(card);
-            });
+            }
             grid.replaceChildren(fragment);
         }
 
