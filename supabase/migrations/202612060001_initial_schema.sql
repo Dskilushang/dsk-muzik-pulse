@@ -93,7 +93,7 @@ create table if not exists public.payment_transactions (
   user_id uuid not null references auth.users(id) on delete restrict,
   subscription_id uuid references public.subscriptions(id) on delete restrict,
   plan_code text,
-  amount_minor not null check (amount_minor > 0),
+  amount_minor bigint not null check (amount_minor > 0),
   currency_code text not null,
   provider text,
   provider_reference text unique,
@@ -237,7 +237,7 @@ create or replace function public.prevent_artist_status_escalation()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if old.user_id = (select auth.uid())
      and new.publication_status is distinct from old.publication_status
@@ -246,7 +246,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists protect_artist_publication_status on public.artist_profiles;
 create trigger protect_artist_publication_status
