@@ -45,6 +45,20 @@ dans cette branche Git uniquement. Aucune n'a été exécutée sur Supabase :
   admin/moderator, sans élargir la lecture générale des profils artistes.
 
 
+
+## Interfaces staff par rôle
+
+- `tableau-admin.html` : admin complet ; le moderator n'y voit que la file des
+  œuvres via `dsk_moderation_queue`. La file est exposée par une RPC
+  SECURITY DEFINER limitée à admin/moderator, sans ouvrir la lecture générale
+  des profils artistes non publiés.
+- `finance.html` : réservé à finance/admin ; liste les transactions en attente
+  et confirme manuellement via `confirm_payment_manual`. Le navigateur ne
+  modifie jamais directement `payment_transactions`.
+- `login.html` route les comptes admin/moderator vers la modération, finance
+  vers l'interface finance, les artistes vers leur compte et les comptes sans
+  rôle ni profil artiste vers l'accueil.
+
 ## Téléversement des médias
 
 Le parcours navigateur doit respecter l'ordre suivant :
