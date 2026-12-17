@@ -261,6 +261,89 @@ Avant soumission, l'artiste doit déclarer disposer des droits ou autorisations 
 
 L'approbation d'une œuvre ne signifie pas automatiquement qu'elle est monétisable. Les conditions de monétisation, les territoires, les licences, les règles de partage des revenus, les retraits et les contestations doivent être définis séparément dans le contrat et les règles de distribution. Ne pas promettre de rémunération ou de statistiques non prises en charge par le système.
 
+
+## Spécifications techniques préliminaires des médias — propositions à valider
+
+Cette section définit une base de travail pour l'implémentation. Les limites chiffrées ci-dessous sont des propositions initiales, pas des décisions commerciales définitives. Elles devront être confrontées au coût réel du stockage, du transcodage, de la bande passante et aux capacités des offres d'hébergement retenues.
+
+### 1. Formats d'import proposés
+
+| Type | Formats acceptés à l'import | Format de diffusion cible |
+|---|---|---|
+| Audio musical et podcast | MP3, WAV, FLAC, M4A/AAC | AAC ou MP3 adaptatif selon le lecteur |
+| Vidéo | MP4 (H.264/AAC) en priorité ; MOV accepté si transcodable | HLS avec variantes de qualité |
+| Images et pochettes | JPEG, PNG, WebP | WebP ou JPEG optimisé |
+| Documents complémentaires | PDF | Téléchargement contrôlé, pas de lecteur média |
+
+Les fichiers exécutables, archives non nécessaires et formats inconnus sont refusés. Le système vérifie le type réel du fichier, et pas seulement son extension. Les formats source non directement compatibles peuvent être acceptés uniquement si un transcodage fiable est disponible.
+
+### 2. Limites d'import proposées pour le premier lancement
+
+- Audio : maximum provisoire de 500 Mo par fichier et 3 heures par piste/épisode.
+- Vidéo : maximum provisoire de 5 Go par fichier et 2 heures par vidéo.
+- Images : maximum provisoire de 20 Mo par image.
+- PDF de contrat : maximum provisoire de 20 Mo par document ; toutes les pages doivent être présentes et lisibles.
+
+Ces plafonds sont des garde-fous de première version, à ajuster après tests réels sur mobile et mesure des coûts. L'interface doit afficher la limite avant le transfert, la progression, la possibilité de reprendre ou recommencer un transfert interrompu si le stockage le permet, et un message d'erreur exploitable.
+
+### 3. Quotas par formule
+
+Les quotas de stockage total, de nouveaux téléversements mensuels, du nombre d'œuvres et des durées de vidéo/audio ne sont pas encore fixés. Ils doivent être configurables par formule dans l'administration, et non codés en dur dans le client.
+
+La conception doit distinguer :
+- espace de stockage consommé par les fichiers originaux ;
+- espace consommé par les versions transcodées et miniatures ;
+- volume téléversé pendant une période de facturation ;
+- nombre d'œuvres publiées ou en attente ;
+- éventuelles limites de durée ou de taille par fichier.
+
+Avant d'activer un quota, l'interface doit montrer à l'artiste sa consommation, sa limite, la taille estimée du nouveau dépôt et la conséquence d'un dépassement. Un dépassement doit bloquer proprement le nouveau dépôt ou proposer une formule supérieure, sans supprimer ni dépublier silencieusement les œuvres existantes.
+
+Aucun chiffre de quota par START, VIRAL ou LENDA n'est réputé validé à ce stade.
+
+### 4. Pipeline de traitement et sécurité des médias
+
+1. Le fichier est reçu dans une zone de stockage privée de quarantaine.
+2. Le serveur vérifie taille, type MIME réel, signature du fichier, intégrité et règles de sécurité.
+3. Le serveur extrait les métadonnées techniques et génère une empreinte de fichier pour détecter les doublons éventuels.
+4. Le média est transcodé vers un ou plusieurs formats de diffusion, si nécessaire.
+5. L'administration prévisualise le média traité et les métadonnées.
+6. Après approbation, le système déplace ou référence les versions autorisées dans l'espace de diffusion.
+7. Les fichiers non approuvés restent privés ; les fichiers suspendus ou retirés cessent d'être servis au public.
+
+Les opérations lourdes doivent être asynchrones avec états de traitement, tentatives contrôlées, journalisation et reprise après échec. Ne jamais faire confiance au navigateur pour déclarer un fichier sûr ou approuvé. Les accès aux originaux et contrats doivent être privés et contrôlés côté serveur.
+
+### 5. Distribution et lecture
+
+- Audio : lecture en streaming, avec prise en charge des métadonnées, pochettes, pistes d'album et épisodes de podcast.
+- Vidéo : diffusion adaptative HLS recommandée pour les connexions mobiles variables ; générer plusieurs niveaux de qualité selon les capacités du service de transcodage.
+- Les originaux ne sont pas téléchargeables publiquement par défaut.
+- Les téléchargements hors ligne ou la mise à disposition des fichiers originaux nécessitent une décision produit, contractuelle et technique distincte.
+- Prévoir une lecture mobile à faible débit, une reprise de lecture et des états d'erreur compréhensibles.
+- Les contenus publiés doivent être servis depuis une infrastructure adaptée à la distribution de médias ; Supabase Storage ne doit pas être considéré automatiquement comme un CDN de streaming/transcodage.
+
+### 6. Monétisation — séparation des mécanismes
+
+La monétisation n'est pas encore définie. L'abonnement START/VIRAL/LENDA ne doit pas être confondu avec une rémunération de l'artiste pour les écoutes ou visionnages.
+
+Avant développement, il faudra choisir explicitement si la plateforme prévoit :
+- un abonnement donnant accès à des outils ou services de distribution ;
+- des œuvres gratuites accessibles au public ;
+- des œuvres payantes ou à accès réservé ;
+- des revenus publicitaires ;
+- une rémunération basée sur les écoutes/visionnages ;
+- des ventes ou téléchargements payants.
+
+Pour chaque mécanisme retenu, définir les territoires, la devise, la base de calcul, les frais et commissions, les seuils et calendriers de paiement, les justificatifs, les contestations, les remboursements et le traitement de la fraude. Aucun revenu artiste ne doit être calculé ou annoncé avant que la source de données et la règle de calcul soient vérifiables.
+
+### 7. Décisions encore requises avant implémentation
+
+- Valider ou ajuster les limites provisoires de taille et de durée par type de média.
+- Définir les quotas de stockage et de téléversement pour START, VIRAL et LENDA.
+- Décider si le public peut télécharger des œuvres ou uniquement les écouter/visionner en streaming.
+- Choisir les mécanismes de monétisation réellement prévus au lancement.
+- Définir les règles de droits, de réclamation et de retrait, puis les faire relire juridiquement.
+
 ## Hors périmètre de cette conception
 
 - Aucun changement réel de base Supabase ou d'Edge Function.
