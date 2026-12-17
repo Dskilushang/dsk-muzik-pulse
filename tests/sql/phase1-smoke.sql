@@ -60,6 +60,20 @@ BEGIN
     RAISE EXCEPTION 'Manual payment confirmation execute privileges are incorrect';
   END IF;
 
+  IF has_function_privilege('authenticated', 'public.activate_free_plan()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.activate_free_plan()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Obsolete free-plan activation RPC is still executable';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_indexes
+                 WHERE schemaname='public' AND indexname='media_upload_attempts_user_id_idx')
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_indexes
+                    WHERE schemaname='public' AND indexname='payment_provider_events_transaction_id_idx')
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_indexes
+                    WHERE schemaname='public' AND indexname='payment_transactions_plan_id_idx') THEN
+    RAISE EXCEPTION 'One or more required foreign-key indexes are missing';
+  END IF;
+
   RAISE NOTICE 'DSK Phase 1 database assertions passed';
 END;
 $phase1_assert$;
