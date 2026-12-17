@@ -56,7 +56,8 @@
     <aside class="sidebar">
         <h2>🛡️ ADMIN DSK</h2>
         <a href="#sec-dashboard" class="menu-item ativo">📊 Dashboard</a>
-        <a href="#sec-artistes" class="menu-item">👥 Artistes & Paiements</a>
+        <a href="#sec-artistes" class="menu-item" id="menu-artistes">👥 Artistes</a>
+        <a href="finance.html" class="menu-item" id="menu-finance" style="display:none;">💳 Finance</a>
         <a href="#sec-musiques" class="menu-item">🎵 Validation Musiques</a>
         
         <!-- NOUVEAU BOUTON RETOUR AU SITE -->
@@ -67,7 +68,7 @@
     <main class="main">
         <div class="header">
             <h1>Vue Globale</h1>
-            <div>👤 Admin</div>
+            <div id="roleLabel">👤 Admin</div>
         </div>
 
         <div class="grid-cards" id="sec-dashboard">
@@ -119,19 +120,22 @@
             return button;
         }
 
-        async function verifierAdmin() {
+        async function verifierAccesModeration() {
             const { data: sessionData } = await supabaseClient.auth.getSession();
             if (!sessionData.session) {
-                window.location.replace('espace-admin.html');
-                return false;
+                window.location.replace('login.html');
+                return null;
             }
             const { data: roles, error } = await supabaseClient.rpc('dsk_current_roles');
-            if (error || !Array.isArray(roles) || !roles.includes('admin')) {
-                await supabaseClient.auth.signOut();
-                window.location.replace('espace-admin.html');
-                return false;
+            if (error || !Array.isArray(roles) || (!roles.includes('admin') && !roles.includes('moderator'))) {
+                alert('Accès réservé à l’administration ou à la modération.');
+                window.location.replace('minha-conta.html');
+                return null;
             }
-            return true;
+            return {
+                isAdmin: roles.includes('admin'),
+                isModerator: roles.includes('moderator')
+            };
         }
 
         async function chargerArtistes() {
@@ -205,10 +209,7 @@
 
         async function chargerOeuvres() {
             const tbody = document.getElementById('tabelaDivulgacoes');
-            const { data, error } = await supabaseClient
-                .from('media_items')
-                .select('id, title, genre, publication_status, audio_url, cover_url, storage_bucket, storage_path, cover_path, artist_profiles!inner(artist_name)')
-                .order('created_at', { ascending: false });
+            const { data, error } = await supabaseClient.rpc('dsk_moderation_queue');
 
             if (error) {
                 tbody.replaceChildren();
@@ -265,7 +266,7 @@
                 }
                 row.appendChild(preview);
                 row.appendChild(cellule(item.title));
-                row.appendChild(cellule(item.artist_profiles?.artist_name));
+                row.appendChild(cellule(item.artist_name));
                 row.appendChild(cellule(item.publication_status));
 
                 const actions = document.createElement('td');
@@ -309,11 +310,24 @@
         async function initialiserAdmin() {
             if (!supabaseClient) {
                 alert('Service Supabase indisponible.');
-                window.location.replace('espace-admin.html');
+                window.location.replace('login.html');
                 return;
             }
-            if (!await verifierAdmin()) return;
-            await Promise.all([chargerArtistes(), chargerOeuvres()]);
+            const access = await verifierAccesModeration();
+            if (!access) return;
+
+            if (access.isAdmin) {
+                document.getElementById('roleLabel').textContent = '👤 Administrateur';
+                document.getElementById('menu-finance').style.display = 'block';
+                await chargerArtistes();
+            } else {
+                document.getElementById('roleLabel').textContent = '👤 Modérateur';
+                document.getElementById('sec-artistes').style.display = 'none';
+                document.getElementById('tabelaArtistas').closest('table').style.display = 'none';
+                document.getElementById('totalArtistas').closest('.card').style.display = 'none';
+                document.getElementById('menu-artistes').style.display = 'none';
+            }
+            await chargerOeuvres();
         }
 
         document.querySelectorAll('.menu-item').forEach(anchor => {
