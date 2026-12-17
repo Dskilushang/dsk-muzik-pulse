@@ -139,3 +139,67 @@ Aucune migration ne doit être appliquée tant que cette phase n'est pas termin�
 La prochaine tâche technique sûre est la Phase 0 : un audit comparatif en lecture seule du projet Supabase distant et des migrations versionnées, suivi d'un rapport de sécurité RLS/Storage. La Phase 1 ne doit commencer qu'après confirmation de l'état réel du schéma et résolution des écarts critiques.
 
 Ce document est une feuille de route d'implémentation. Il ne certifie pas que les fonctions décrites existent déjà et ne constitue pas une validation de production.
+
+
+## 8. Résultats de la vérification distante Supabase — lecture seule
+
+Projet contrôlé : `kzjaonblcijfynimauti` (`DSK-MUZIK-PULSE`).  
+État retourné : `ACTIVE_HEALTHY`. PostgreSQL 17.12.0.002.
+
+### 8.1 Historique et dérive du dépôt
+
+Le registre Supabase retourne sept migrations appliquées, toutes enregistrées le 17 décembre 2026 :
+
+- `20261217022813` — `202612170001_dsk_security_privilege_baseline`
+- `20261217023143` — `202612170002_dsk_security_storage_audit`
+- `20261217023305` — `202612170003_dsk_payments_uploads`
+- `20261217023332` — `202612170004_dsk_private_role_helper`
+- `20261217023348` — `202612170005_dsk_private_storage_guard`
+- `20261217023457` — `202612170006_dsk_tips_policy_consolidation`
+- `20261217023500` — `202612170007_dsk_fk_indexes`
+
+Ces sept migrations ne sont pas présentes dans l'arborescence `main` vérifiée, qui contient seulement les deux migrations initiales du 6 décembre. Le schéma distant est donc plus avancé que le dépôt versionné. Il faut récupérer et versionner le contenu exact des migrations appliquées avant toute nouvelle migration ; ne pas reconstruire leur contenu de mémoire et ne pas rejouer les migrations initiales.
+
+### 8.2 État des données et tables
+
+L'inventaire distant confirme RLS activé sur les tables publiques observées. Les tables métier inspectées retournent zéro ligne, notamment les profils, médias, plans, abonnements et transactions. Cette observation ne prouve pas l'absence de comptes Auth ou de fichiers Storage ; ces éléments doivent être inventoriés séparément.
+
+Des tables supplémentaires existent, dont `media_upload_attempts` et `payment_provider_events`, absentes du schéma initial versionné sur `main`.
+
+### 8.3 Storage
+
+Le bucket `dsk-media` existe et est privé. Sa limite est de 52 428 800 octets (50 Mio). Les MIME autorisés observés sont audio MPEG/WAV/MP4/AAC et images JPEG/PNG/WebP. La politique distante de lecture publique ne rend accessibles que les médias approuvés d'artistes publiés ; les propriétaires et rôles de modération ont des règles séparées.
+
+Les politiques Storage utilisent des fonctions de validation de chemin et de référence média. Elles sont plus avancées que la migration Storage actuelle de `main`. Il faut récupérer leur migration source avant d'y toucher.
+
+### 8.4 Fonctions de paiement et écart bloquant
+
+Deux Edge Functions sont actives : `create-payment-request` et `catalog-media`, toutes deux avec JWT requis. Aucun webhook de paiement ni fonction de nettoyage n'apparaît dans l'inventaire actuel des Edge Functions.
+
+Le code distant de `create-payment-request` vérifie l'identité du jeton et utilise le RPC `create_payment_request` pour les plans payants. Le montant est alors lu dans `subscription_plans`, ce qui est le bon principe de source de vérité serveur.
+
+Mais cette Edge Function traite encore explicitement le code `start` comme gratuit en appelant `activate_free_plan()`. La fonction SQL `activate_free_plan()` ne trouve START que si `price_minor=0`. Cela contredit la décision métier START payant à 2 500 Kz/mois. Le parcours START payant n'est donc pas opérationnel.
+
+Autre incompatibilité : la page `pagamento.html` sur `main` tente d'insérer directement une transaction depuis le navigateur. Or les privilèges distants observés ne donnent pas `INSERT` sur `payment_transactions` à `authenticated`, et la politique d'insertion correspondante n'apparaît pas dans l'inventaire des politiques. Cette page risque donc d'échouer à l'enregistrement. Elle doit appeler l'Edge Function de création de demande au lieu d'écrire directement dans la table.
+
+Enfin, l'inventaire distant montre zéro ligne dans `subscription_plans`. La fonction de création de demande payante ne peut donc pas sélectionner de plan actif tant que les plans ne sont pas configurés. Aucun plan ni tarif n'a été inséré pendant cette revue.
+
+### 8.5 Avertissements de sécurité Supabase
+
+Le contrôle Supabase signale neuf fonctions `SECURITY DEFINER` du schéma public exécutables par `authenticated`. Les corps de fonctions examinés contiennent des contrôles `auth.uid()` et, pour les opérations sensibles, des vérifications de rôle explicites. L'avertissement du linter n'est donc pas, à lui seul, la preuve d'une exploitation possible. Il reste nécessaire de tester les appels avec les rôles anon, artiste, moderator, finance et admin, puis de réduire l'exposition des fonctions qui n'ont pas besoin d'être appelées par le client.
+
+Deux tables ont RLS activé sans politique : `user_roles` et `payment_provider_events`. Cela peut être volontaire pour des tables internes accessibles uniquement par des fonctions privilégiées ; il faut confirmer les chemins d'accès prévus et tester qu'aucun accès client n'est requis.
+
+La fonction `private.has_role(text)` est utilisée par les politiques distantes et a un `search_path` vide. La fonction `public.has_role(text)` existe aussi avec des privilèges plus restreints. La revue des appels et dépendances doit confirmer qu'aucune ancienne référence à l'helper public n'affaiblit le modèle d'autorisation.
+
+### 8.6 Priorités corrigées après l'audit distant
+
+1. Récupérer les sept migrations réellement appliquées et les associer à leurs commits/fichiers sources d'origine.
+2. Comparer précisément chaque objet distant aux migrations de `main` ; identifier les changements manuels éventuels.
+3. Tester la matrice RLS et les fonctions privilégiées sans mutation de données.
+4. Corriger le parcours de paiement dans une branche dédiée : page cliente → Edge Function → RPC serveur ; aucune insertion directe depuis le navigateur.
+5. Rendre START payant dans la logique serveur et vérifier les tarifs depuis la table de plans, sans activer le paiement réel avant confirmation du prestataire et de la convention d'unité mineure.
+6. Définir comment les plans sont provisionnés et versionnés ; actuellement aucune ligne de plan n'est présente.
+7. Ne modifier ni le schéma distant, ni les Edge Functions déployées, ni `main` tant que le dossier de dérive et les tests de sécurité ne sont pas approuvés.
+
+Ces résultats proviennent d'appels de lecture uniquement. Aucune donnée, migration, politique, fonction ou configuration distante n'a été modifiée.
