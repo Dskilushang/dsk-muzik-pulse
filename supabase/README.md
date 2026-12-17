@@ -38,6 +38,26 @@ La migration `20261217210000_dsk_role_facade_and_artist_trigger.sql` est une
 proposition nouvelle, enregistrée dans cette branche Git uniquement. Elle n'a
 pas été exécutée sur Supabase.
 
+
+## Téléversement des médias
+
+Le parcours navigateur doit respecter l'ordre suivant :
+
+1. `register_media_upload(p_id, p_audio_path, p_cover_path)` ;
+2. upload des objets dans le bucket privé `dsk-media` ;
+3. `submit_media(p_attempt, p_title, p_genre)`.
+
+Ne pas insérer directement dans `media_items` ni téléverser avant
+l'enregistrement de la tentative. En cas d'échec, appeler
+`abandon_media_upload(p_attempt)` puis tenter de supprimer les objets non
+référencés. Le trigger de protection Storage interdit la suppression d'un objet
+déjà référencé par une œuvre.
+
+Aucune Edge Function `cleanup-media` n'était déployée lors du dernier contrôle.
+Le nettoyage serveur des tentatives abandonnées n'est donc pas encore automatisé ;
+la suppression côté navigateur reste une tentative de nettoyage, pas une preuve
+qu'aucun objet orphelin ne subsiste.
+
 ## Fonction Edge
 
 `create-payment-request` doit conserver `verify_jwt = true`.
