@@ -70,6 +70,11 @@ jobs:
       - name: Apply every migration to the disposable local database
         run: supabase db reset
 
+      - name: Assert local schema, RLS and role privileges
+        run: |
+          docker exec -i supabase_db_dsk-muzik-pulse-local psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/sql/phase1-smoke.sql
+
+
       - name: Setup Deno
         uses: denoland/setup-deno@v2
         with:
