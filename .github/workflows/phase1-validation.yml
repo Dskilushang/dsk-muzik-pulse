@@ -34,7 +34,20 @@ jobs:
         run: node --test tests/phase1-contracts.test.mjs tests/seed.test.mjs
 
       - name: Start disposable local Supabase
-        run: supabase start
+        run: |
+          set +e
+          docker info 2>&1 | tee supabase-start.log
+          supabase --version 2>&1 | tee -a supabase-start.log
+          supabase start --debug 2>&1 | tee -a supabase-start.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Upload Supabase startup diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-start-diagnostics
+          path: supabase-start.log
+          if-no-files-found: ignore
 
       - name: Apply every migration to the disposable local database
         run: supabase db reset
