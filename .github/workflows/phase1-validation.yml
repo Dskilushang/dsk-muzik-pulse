@@ -28,7 +28,7 @@ jobs:
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0
 
       - name: Run offline contract and seed safety tests
         run: node --test tests/phase1-contracts.test.mjs tests/seed.test.mjs
