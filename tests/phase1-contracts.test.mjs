@@ -49,6 +49,13 @@ test('role migration exposes only the authenticated facade and repairs trigger',
   assert.doesNotMatch(sql, /public\.has_role\(/i);
 });
 
+test('login does not create artist profiles for staff or ordinary accounts', () => {
+  const html = read('../login.html');
+  assert.match(html, /user\.user_metadata\?\.account_type === 'artist'/);
+  assert.match(html, /account_type: 'artist'/);
+  assert.doesNotMatch(html, /from\(['"]user_profiles['"]\)\s*\.upsert\s*\(/);
+});
+
 test('admin moderation writes go through audited server RPCs', () => {
   const html = read('../tableau-admin.html');
   assert.match(html, /rpc\(['"]dsk_moderate_artist['"]/);
