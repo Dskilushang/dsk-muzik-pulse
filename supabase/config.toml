@@ -1,3 +1,6 @@
-# Supabase CLI configuration for DSK MUZIK PULSE.
-# Link this local project with: supabase link --project-ref kzjaonblcijfynimauti
-project_id = "kzjaonblcijfynimauti"
+# Local Supabase CLI configuration for DSK MUZIK PULSE.
+# Keep this local project identifier distinct from the production project ref.
+project_id = "dsk-muzik-pulse-local"
+
+[functions.create-payment-request]
+verify_jwt = true
