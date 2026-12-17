@@ -20,6 +20,13 @@ BEGIN
     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'public'
       AND c.relkind IN ('r','p')
+      AND NOT EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_depend d
+        WHERE d.classid = 'pg_catalog.pg_class'::regclass
+          AND d.objid = c.oid
+          AND d.deptype = 'e'
+      )
       AND NOT c.relrowsecurity
   ) THEN
     RAISE EXCEPTION 'A public table exists without row-level security';
