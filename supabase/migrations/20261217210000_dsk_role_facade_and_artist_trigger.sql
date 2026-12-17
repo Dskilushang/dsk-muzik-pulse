@@ -10,7 +10,7 @@ returns event_trigger
 language plpgsql
 security definer
 set search_path = pg_catalog
-as $
+as $dsk_rls$
 declare
   cmd record;
   tbl name;
@@ -41,9 +41,9 @@ begin
     end if;
   end loop;
 end;
-$;
+$dsk_rls$;
 
-do $
+do $dsk_event$
 declare
   existing_function oid;
 begin
@@ -59,7 +59,7 @@ begin
       using errcode = 'P0001';
   end if;
 end;
-$;
+$dsk_event$;
 
 create or replace function public.dsk_current_roles()
 returns text[]
