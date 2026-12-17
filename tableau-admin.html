@@ -125,10 +125,8 @@
                 window.location.replace('espace-admin.html');
                 return false;
             }
-            const { data: autorise, error } = await supabaseClient.rpc('has_role', {
-                required_role: 'admin'
-            });
-            if (error || autorise !== true) {
+            const { data: roles, error } = await supabaseClient.rpc('dsk_current_roles');
+            if (error || !Array.isArray(roles) || !roles.includes('admin')) {
                 await supabaseClient.auth.signOut();
                 window.location.replace('espace-admin.html');
                 return false;
