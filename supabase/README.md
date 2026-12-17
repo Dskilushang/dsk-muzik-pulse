@@ -37,10 +37,12 @@ toute synchronisation CLI distante. Ne pas lancer `supabase db push` en producti
 Les migrations suivantes sont des propositions nouvelles, enregistrées
 dans cette branche Git uniquement. Aucune n'a été exécutée sur Supabase :
 
-- `20261206000300_restore_and_harden_rls_auto_enable.sql` : restaure l'event
-  trigger manquant dans la reconstruction locale et remplace son comportement
-  fail-open par un comportement fail-closed. La fonction et l'event trigger
-  existent déjà à distance ; cette migration les harmonise et durcit.
+- La migration historique `202612060002_storage_bucket.sql` contient désormais
+  la définition fail-closed de `rls_auto_enable()` pour reconstruire localement
+  l'event trigger qui manque aux deux premiers fichiers du dépôt.
+- La migration `20261217210000_dsk_role_facade_and_artist_trigger.sql` remplace
+  également la fonction fail-open déjà présente à distance. Elle conserve
+  l'event trigger `ensure_rls` existant ou le crée s'il manque.
 - `20261217210000_dsk_role_facade_and_artist_trigger.sql` : façade de rôles,
   trigger artiste et fonctions privilégiées utilisant `private.has_role`.
 - `20261217211000_dsk_seed_subscription_plans.sql` : provisionnement contrôlé
