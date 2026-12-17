@@ -95,6 +95,7 @@
         };
         const planoAtual = planos[planoId] || planos.viral;
         let metodoSelecionado = null;
+        let requestKeyForAttempt = null;
 
         document.getElementById('nomePlano').textContent = 'Plan ' + planoAtual.nome;
         document.getElementById('precoPlano').textContent = planoAtual.preco;
@@ -123,15 +124,17 @@
             const btn = document.getElementById('btnPagar');
             btn.disabled = true;
             btn.textContent = 'Enregistrement sécurisé...';
-            const requestKey = (window.crypto && typeof window.crypto.randomUUID === 'function') ? window.crypto.randomUUID() : null;
-            if (!requestKey) {
+            if (!requestKeyForAttempt && window.crypto && typeof window.crypto.randomUUID === 'function') {
+                requestKeyForAttempt = window.crypto.randomUUID();
+            }
+            if (!requestKeyForAttempt) {
                 alert('Ce navigateur ne permet pas de générer une clé de demande sécurisée. Mettez votre navigateur à jour.');
                 btn.disabled = false;
                 btn.textContent = "J'ai effectué le paiement";
                 return;
             }
             const { data, error } = await supabaseClient.functions.invoke('create-payment-request', {
-                body: { plan_code: planoId, provider: metodoSelecionado, request_key: requestKey }
+                body: { plan_code: planoId, provider: metodoSelecionado, request_key: requestKeyForAttempt }
             });
             if (error || !data || data.mode !== 'pending' || !data.id) {
                 console.error('[DSK] Demande de paiement refusée :', error || data);
