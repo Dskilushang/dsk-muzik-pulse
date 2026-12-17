@@ -44,7 +44,7 @@ vraies adresses ni de vrais mots de passe.
 Exécuter d'abord les tests sans réseau :
 
 ```bash
-node --test tests/seed.test.mjs
+node --test tests/phase1-contracts.test.mjs tests/seed.test.mjs
 ```
 
 Le seed n'est pas lancé par les tests. Après validation et autorisation :
