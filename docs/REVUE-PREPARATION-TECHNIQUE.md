@@ -279,3 +279,12 @@ Contrôles SQL complémentaires, toujours en lecture seule :
 - Aucun VIEW public ou privé n'a été détecté.
 
 Le contrôle n'a pas exécuté d'écritures, n'a pas créé d'utilisateur de test et ne démontre pas encore l'isolation entre deux comptes réels. Les tests d'isolation multi-utilisateur restent un prérequis avant production.
+
+
+## 13. Recherche des sources SQL dans GitHub
+
+Recherche effectuée dans les branches visibles du dépôt (`main`, branche d'audit, conception tarifs, branche `arena`, branche tarifaire et branche paiement), dans les arbres de fichiers correspondants et dans les PR ouvertes/fermées retournées par l'API GitHub.
+
+Résultat : seuls les deux fichiers SQL initiaux du 6 décembre sont présents dans les branches inspectées. Aucun des sept fichiers correspondant aux migrations distantes du 17 décembre n'a été retrouvé dans les branches ou PR retournées. La recherche des noms exacts dans les messages de commit n'a pas non plus retourné de commit correspondant.
+
+Conclusion : les sources originales ne sont pas actuellement récupérables depuis l'historique GitHub visible de ce dépôt. Il faut les rechercher dans le workspace ou l'agent ayant exécuté les migrations, un export local, ou une sauvegarde externe. Ne pas fabriquer des sources et ne pas lancer de migration de resynchronisation sur la base distante.
