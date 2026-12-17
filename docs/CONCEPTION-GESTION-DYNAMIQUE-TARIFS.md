@@ -129,6 +129,138 @@ Les politiques RLS restent restrictives. Aucun secret `service_role` ne doit êt
 
 - **Date d'effet — validée :** par défaut, un nouveau tarif s'applique immédiatement aux nouveaux abonnements dès sa publication. L'administrateur peut aussi programmer une date d'effet future. Pour les abonnés existants, le nouveau tarif s'applique uniquement au prochain renouvellement, après notification au moins 7 jours calendaires à l'avance.
 
+
+## Conception fonctionnelle — Espace artiste, contenus et publication
+
+### 1. Principe de responsabilité
+
+DSK MUZIK PULSE fonctionne selon un circuit de soumission et de validation :
+
+- **L'artiste est responsable de ses œuvres** : il fournit les fichiers, renseigne les métadonnées, confirme détenir les droits ou autorisations nécessaires et soumet chaque contenu.
+- **L'administration est responsable de la modération** : elle examine les soumissions, demande des corrections, approuve ou refuse la publication et peut suspendre un contenu en cas de réclamation ou de problème.
+- **La plateforme assure la publication technique** : après approbation administrative, le système publie le contenu et l'affiche dans les espaces publics appropriés.
+
+L'artiste ne rend donc pas directement une œuvre visible au public sans contrôle préalable. L'administrateur n'a pas à téléverser manuellement chaque œuvre à la place de l'artiste.
+
+### 2. Espace artiste — consultation et actions
+
+L'espace artiste doit proposer au minimum les rubriques suivantes :
+
+- **Tableau de bord** : état du compte, état du contrat, formule et échéance d'abonnement, notifications, état des œuvres et indicateurs disponibles.
+- **Profil artiste** : nom de scène, biographie, photo, informations de contact et autres renseignements requis.
+- **Mon contrat** : télécharger le contrat PDF, consulter les instructions, déposer le document rempli et signé à la main, suivre le contrôle administratif et télécharger la copie validée.
+- **Mes œuvres / Dépôts** : créer un brouillon, importer un fichier, renseigner les métadonnées, enregistrer, soumettre, suivre le statut et répondre aux demandes de correction.
+- **Mon catalogue** : consulter les œuvres approuvées et publiées, leurs liens publics et leurs informations ; demander une correction ou un retrait selon les règles de la plateforme.
+- **Abonnement et paiements** : consulter les formules, le tarif applicable, l'historique des paiements et les échéances, ainsi que les notifications de changement de prix.
+- **Revenus** : consulter les données de rémunération réellement disponibles et les paiements associés. Ne pas afficher de revenus estimés comme des sommes acquises.
+- **Notifications et assistance** : recevoir les décisions de modération, alertes de contrat, informations de renouvellement et réponses de l'administration.
+
+Tant que le contrat signé n'a pas été reçu et approuvé, l'artiste peut accéder aux fonctions nécessaires à son profil, à la consultation des règles et au suivi du contrat. En revanche, la soumission destinée à la publication publique et la monétisation restent verrouillées. Le déverrouillage intervient après validation administrative du contrat et satisfaction des autres conditions applicables au compte.
+
+### 3. Types de contenus acceptés
+
+Le catalogue doit prendre en charge les contenus multimédias, avec au minimum les familles suivantes :
+
+**Audio**
+- Singles, morceaux et titres musicaux ;
+- albums et EP, avec regroupement de plusieurs pistes ;
+- instrumentaux et compositions ;
+- podcasts, épisodes et émissions audio ;
+- autres contenus parlés ou sonores autorisés par les règles éditoriales.
+
+**Vidéo**
+- clips musicaux ;
+- performances et concerts ;
+- sessions live et captations ;
+- interviews ;
+- contenus promotionnels et autres vidéos autorisées.
+
+**Autres contenus multimédias**
+- catégories supplémentaires à définir au niveau du catalogue (par exemple visuels ou contenus promotionnels associés).
+- Un visuel ou document complémentaire ne doit pas être confondu avec une œuvre audio/vidéo publiable et lisible comme telle.
+
+La prise en charge d'un format dans l'interface ne signifie pas que tout fichier est automatiquement accepté : les formats, tailles maximales, durées, codecs, règles de qualité, quotas et limites par formule devront être spécifiés et testés avant développement.
+
+### 4. Informations obligatoires lors d'un dépôt
+
+Selon le type de contenu, le formulaire doit recueillir :
+
+- titre et type/catégorie ;
+- artiste principal et éventuels artistes collaborateurs ;
+- description et langue ;
+- pochette ou miniature ;
+- fichier source audio ou vidéo ;
+- date de publication souhaitée, si cette option est retenue ;
+- crédits et ayants droit pertinents ;
+- déclaration de l'artiste confirmant qu'il détient les droits ou autorisations nécessaires pour téléverser, héberger, diffuser et promouvoir le contenu ;
+- informations complémentaires propres aux albums, épisodes ou séries.
+
+Pour un album ou un EP, prévoir une entité de regroupement et une liste ordonnée de pistes, plutôt que de traiter chaque piste comme un album indépendant. Pour un podcast ou une émission, prévoir une série et ses épisodes lorsque nécessaire.
+
+### 5. Circuit de modération et publication
+
+Chaque dépôt suit un état explicite :
+
+1. **Brouillon** : l'artiste prépare le contenu ; il n'est pas soumis.
+2. **Soumis** : l'artiste a transmis le dépôt à l'administration.
+3. **En vérification** : l'équipe examine les fichiers, les métadonnées et les déclarations de droits.
+4. **À corriger** : l'administration précise les corrections nécessaires ; l'artiste peut modifier puis soumettre à nouveau.
+5. **Approuvé** : l'administration autorise la publication.
+6. **Publié** : le système rend le contenu visible dans le catalogue public.
+7. **Refusé** : la publication n'est pas autorisée ; le motif est communiqué à l'artiste.
+8. **Suspendu** : un contenu précédemment publié est temporairement masqué, notamment en cas de réclamation ou d'examen de droits.
+9. **Retiré / archivé** : le contenu n'est plus distribué publiquement, avec conservation des traces nécessaires.
+
+L'approbation est une décision de modération ; la publication est une opération technique distincte. Le système ne doit rendre le contenu public qu'après approbation, contrôles techniques réussis et vérification des conditions de compte. Toute action administrative doit être journalisée avec l'auteur, la date, le contenu concerné et, si applicable, le motif.
+
+### 6. Espace administration — gestion des œuvres
+
+Le tableau de bord administrateur doit fournir une file de modération avec :
+
+- filtres par type (audio, vidéo, podcast, émission, autre), artiste, date et statut ;
+- lecteur de prévisualisation sécurisé pour écouter ou visionner les fichiers soumis ;
+- accès aux métadonnées et déclarations de droits ;
+- actions approuver, demander une correction, refuser, suspendre ou rétablir ;
+- champ de motif et commentaires destinés à l'artiste ;
+- historique complet des décisions et versions du dépôt ;
+- suivi des réclamations et demandes de retrait.
+
+L'administration contrôle et autorise ; le système assure ensuite la publication. Les accès aux fichiers non publiés doivent rester privés et réservés aux personnes autorisées.
+
+### 7. Contrat artiste — dépôt manuscrit et validation
+
+Le parcours de contrat prévu est le suivant :
+
+1. L'artiste télécharge le modèle PDF fourni par la plateforme.
+2. Il complète les champs requis, imprime le document, le date et le signe à la main.
+3. Il numérise ou photographie toutes les pages de manière lisible et les renvoie depuis son espace artiste.
+4. L'administration vérifie la complétude, la lisibilité, l'identité et les signatures requises.
+5. En cas de problème, le contrat est marqué « à corriger » et l'artiste reçoit le motif.
+6. Après approbation, le contrat signé est conservé dans un stockage privé et son statut devient « validé ».
+
+La plateforme conserve le fichier original du modèle, la version exacte du contrat, le document signé reçu, l'identifiant du compte artiste, les dates de dépôt et de validation, l'identité de l'administrateur validateur et l'historique des décisions. L'artiste peut consulter et télécharger sa copie validée. Un contrat validé ne doit pas être écrasé : toute modification contractuelle passe par une nouvelle version et un nouveau processus de signature.
+
+Les contrats et pièces d'identité éventuelles sont des documents sensibles : accès privé, autorisations minimales, liens temporaires si nécessaire, journalisation des accès administratifs et politique de conservation/suppression à définir. Le modèle contractuel doit être validé par un juriste compétent au regard du droit applicable en Angola.
+
+### 8. Expérience publique — découverte et lecture
+
+Après publication, le public peut découvrir les œuvres dans des espaces adaptés :
+
+- pages artiste et catalogue ;
+- fiches de morceaux, albums, EP et playlists ;
+- lecteur de streaming audio ;
+- pages de podcasts, séries et épisodes ;
+- lecteur vidéo pour clips, performances et autres vidéos approuvées ;
+- recherche et filtres par artiste, type, genre ou catégorie, selon les métadonnées disponibles.
+
+Les fichiers originaux ne doivent pas être exposés par des URL de stockage publiques permanentes si une distribution contrôlée est nécessaire. La conception technique devra séparer les fichiers privés en attente de modération des médias autorisés à la diffusion publique.
+
+### 9. Règles de droits et de monétisation
+
+Avant soumission, l'artiste doit déclarer disposer des droits ou autorisations nécessaires sur l'œuvre et ses éléments (musique, paroles, interprétation, image, vidéo, échantillons et contributions de tiers). Cette déclaration ne remplace pas les contrôles ni le traitement des réclamations.
+
+L'approbation d'une œuvre ne signifie pas automatiquement qu'elle est monétisable. Les conditions de monétisation, les territoires, les licences, les règles de partage des revenus, les retraits et les contestations doivent être définis séparément dans le contrat et les règles de distribution. Ne pas promettre de rémunération ou de statistiques non prises en charge par le système.
+
 ## Hors périmètre de cette conception
 
 - Aucun changement réel de base Supabase ou d'Edge Function.
