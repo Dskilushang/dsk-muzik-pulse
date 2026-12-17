@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finance | DSK Muzik Pulse</title>
+    <link rel="icon" type="image/png" href="assets/images/favicon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg:#0A0A0B; --card:#151518; --yellow:#FFD700; --red:#FF0033; --white:#FFF; --muted:#A0A0A5; --green:#10B981; }
+        * { box-sizing:border-box; font-family:'Poppins',sans-serif; }
+        body { margin:0; background:var(--bg); color:var(--white); padding:24px; }
+        main { max-width:1200px; margin:0 auto; }
+        header { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; border-bottom:1px solid #2a2a2d; padding-bottom:18px; margin-bottom:24px; }
+        h1 { margin:0; font-size:1.6rem; }
+        .muted { color:var(--muted); font-size:.85rem; }
+        .actions { display:flex; gap:10px; flex-wrap:wrap; }
+        a,button { border:1px solid #444; border-radius:8px; padding:10px 14px; color:var(--white); background:transparent; text-decoration:none; cursor:pointer; font-weight:600; }
+        button.primary { background:var(--yellow); border-color:var(--yellow); color:#111; }
+        button:disabled { opacity:.5; cursor:not-allowed; }
+        .panel { background:var(--card); border:1px solid #29292d; border-radius:14px; padding:18px; overflow-x:auto; }
+        table { width:100%; border-collapse:collapse; min-width:780px; font-size:.85rem; }
+        th,td { text-align:left; padding:13px 10px; border-bottom:1px solid #29292d; vertical-align:middle; }
+        th { color:var(--muted); font-size:.72rem; text-transform:uppercase; }
+        .status { color:var(--yellow); font-weight:700; }
+        .empty { text-align:center; padding:28px; color:var(--muted); }
+        #message { margin:14px 0; color:var(--muted); }
+        @media(max-width:600px) { body { padding:14px; } h1 { font-size:1.25rem; } }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <div>
+            <h1>Gestion financière</h1>
+            <div class="muted" id="roleLabel">Vérification des droits…</div>
+        </div>
+        <div class="actions">
+            <a href="tableau-admin.html">Tableau de modération</a>
+            <button type="button" onclick="deconnecter()">Déconnexion</button>
+        </div>
+    </header>
+
+    <section class="panel">
+        <p class="muted">Demandes en attente. Une confirmation manuelle exige une référence vérifiable du paiement reçu.</p>
+        <div id="message">Chargement…</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Créée le</th><th>Compte</th><th>Plan</th><th>Montant</th>
+                    <th>Prestataire</th><th>Statut</th><th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="paymentsBody">
+                <tr><td class="empty" colspan="7">Chargement…</td></tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/js/supabase-config.js"></script>
+<script src="assets/js/supabase-client.js"></script>
+<script>
+    const supabaseClient = window.dskSupabase;
+    const providerLabels = {
+        unitel_money: 'Unitel Money',
+        afrimoney: 'Afrimoney',
+        bank_transfer: 'Virement / Multicaixa'
+    };
+
+    function cell(text) {
+        const td = document.createElement('td');
+        td.textContent = text == null ? '—' : String(text);
+        return td;
+    }
+
+    function money(amountMinor, currency) {
+        const amount = Number(amountMinor) / 100;
+        return new Intl.NumberFormat('fr-AO', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(amount) + ' ' + currency;
+    }
+
+    async function verifierAccesFinance() {
+        if (!supabaseClient) throw new Error('Service Supabase indisponible.');
+        const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+        if (sessionError || !sessionData.session) {
+            window.location.replace('login.html');
+            return false;
+        }
+        const { data: roles, error } = await supabaseClient.rpc('dsk_current_roles');
+        if (error || !Array.isArray(roles) || (!roles.includes('finance') && !roles.includes('admin'))) {
+            alert('Accès réservé au service financier ou à l’administration.');
+            window.location.replace('minha-conta.html');
+            return false;
+        }
+        document.getElementById('roleLabel').textContent = roles.includes('admin')
+            ? 'Accès administrateur'
+            : 'Accès finance';
+        return true;
+    }
+
+    async function chargerPaiements() {
+        const tbody = document.getElementById('paymentsBody');
+        const message = document.getElementById('message');
+        const { data, error } = await supabaseClient
+            .from('payment_transactions')
+            .select('id,user_id,plan_code,amount_minor,currency_code,provider,status,created_at,provider_reference')
+            .eq('status', 'pending')
+            .order('created_at', { ascending: false });
+
+        tbody.replaceChildren();
+        if (error) {
+            message.textContent = 'Impossible de charger les demandes : ' + error.message;
+            return;
+        }
+        message.textContent = data.length
+            ? data.length + ' demande(s) en attente.'
+            : 'Aucune demande en attente.';
+
+        if (!data.length) {
+            const row = document.createElement('tr');
+            const empty = cell('Aucune demande en attente.');
+            empty.colSpan = 7;
+            empty.className = 'empty';
+            row.appendChild(empty);
+            tbody.appendChild(row);
+            return;
+        }
+
+        for (const payment of data) {
+            const row = document.createElement('tr');
+            row.appendChild(cell(new Date(payment.created_at).toLocaleString('fr-FR')));
+            row.appendChild(cell(payment.user_id));
+            row.appendChild(cell((payment.plan_code || '').toUpperCase()));
+            row.appendChild(cell(money(payment.amount_minor, payment.currency_code)));
+            row.appendChild(cell(providerLabels[payment.provider] || payment.provider || '—'));
+            const status = cell(payment.status);
+            status.className = 'status';
+            row.appendChild(status);
+
+            const action = document.createElement('td');
+            const button = document.createElement('button');
+            button.className = 'primary';
+            button.type = 'button';
+            button.textContent = 'Confirmer reçu';
+            button.addEventListener('click', () => confirmerPaiement(payment, button));
+            action.appendChild(button);
+            row.appendChild(action);
+            tbody.appendChild(row);
+        }
+    }
+
+    async function confirmerPaiement(payment, button) {
+        const reference = prompt('Référence exacte du paiement reçu :');
+        if (!reference || !reference.trim() || reference.trim().length > 200) {
+            alert('Une référence valide de 1 à 200 caractères est obligatoire.');
+            return;
+        }
+        if (!confirm('Confirmer manuellement le paiement ' + payment.id + ' pour ' +
+            money(payment.amount_minor, payment.currency_code) + ' ?')) return;
+
+        button.disabled = true;
+        button.textContent = 'Vérification…';
+        const { data, error } = await supabaseClient.rpc('confirm_payment_manual', {
+            p_payment: payment.id,
+            p_reference: reference.trim(),
+            p_amount: Number(payment.amount_minor),
+            p_currency: payment.currency_code
+        });
+        if (error) {
+            alert('Confirmation refusée : ' + error.message);
+            button.disabled = false;
+            button.textContent = 'Confirmer reçu';
+            return;
+        }
+        alert('Paiement confirmé. Abonnement associé : ' + (data || 'créé'));
+        await chargerPaiements();
+    }
+
+    async function deconnecter() {
+        await supabaseClient.auth.signOut();
+        window.location.href = 'login.html';
+    }
+
+    (async function init() {
+        try {
+            if (!await verifierAccesFinance()) return;
+            await chargerPaiements();
+        } catch (error) {
+            console.error('[DSK] Finance:', error);
+            document.getElementById('message').textContent = error.message;
+        }
+    })();
+</script>
+</body>
+</html>
