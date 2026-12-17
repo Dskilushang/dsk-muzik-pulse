@@ -129,7 +129,7 @@
             const { data: roles, error } = await supabaseClient.rpc('dsk_current_roles');
             if (error || !Array.isArray(roles) || (!roles.includes('admin') && !roles.includes('moderator'))) {
                 alert('Accès réservé à l’administration ou à la modération.');
-                window.location.replace('minha-conta.html');
+                window.location.replace('index.html');
                 return null;
             }
             return {
