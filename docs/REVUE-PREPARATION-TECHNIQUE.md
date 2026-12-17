@@ -203,3 +203,63 @@ La fonction `private.has_role(text)` est utilisée par les politiques distantes 
 7. Ne modifier ni le schéma distant, ni les Edge Functions déployées, ni `main` tant que le dossier de dérive et les tests de sécurité ne sont pas approuvés.
 
 Ces résultats proviennent d'appels de lecture uniquement. Aucune donnée, migration, politique, fonction ou configuration distante n'a été modifiée.
+
+
+## 9. Complément — vérifications RLS, privilèges, Storage et triggers
+
+### 9.1 Matrice d'exposition observée
+
+- Les 12 tables du schéma public inventoriées ont RLS activé.
+- `anon` ne possède que SELECT sur `artist_profiles`, `media_items` et `subscription_plans` parmi les tables métier inspectées.
+- `authenticated` ne possède pas INSERT/UPDATE/DELETE direct sur `payment_transactions`; seuls les SELECT prévus par la politique sont accordés. Cela explique pourquoi l'ancien `pagamento.html` ne doit pas faire d'INSERT direct.
+- `user_roles` et `payment_provider_events` ont RLS activé sans politique directe. Leur accès doit rester réservé aux chemins privilégiés prévus.
+- Aucun VIEW n'a été retourné dans les schémas public/private inspectés.
+
+### 9.2 Fonctions de rôle
+
+La fonction `private.has_role(text)` est `SECURITY DEFINER`, utilise un `search_path` vide, et vérifie le rôle de `auth.uid()`. Le rôle `authenticated` dispose de USAGE sur `private` et EXECUTE sur cette fonction, ce qui permet son emploi dans les politiques RLS.
+
+L'ancienne fonction `public.has_role(text)` n'est plus exécutable par `anon` ni `authenticated` selon les privilèges actuellement observés. Ne pas la réactiver ; la fonction privée est l'helper utilisé par les politiques inspectées.
+
+### 9.3 Storage
+
+Le bucket `dsk-media` est privé, limité à 50 Mio et aux types MIME audio/images listés. Les politiques Storage séparent :
+- lecture des médias approuvés d'artistes publiés ;
+- lecture propriétaire et modération ;
+- insertion sous dossier utilisateur avec tentative d'upload valide ;
+- mise à jour/suppression bloquées pour les objets déjà référencés.
+
+Aucun changement Storage n'est nécessaire sur la seule base de cette inspection.
+
+### 9.4 Point restant à corriger : fail-open du trigger RLS
+
+La fonction event trigger `public.rls_auto_enable()` active RLS sur les tables créées dans `public`, mais capture `WHEN OTHERS` et ne fait qu'écrire un message `RAISE LOG`. Si l'activation échoue, l'opération DDL peut continuer sans RLS : c'est un comportement fail-open.
+
+L'état actuel des 12 tables est bon (RLS activé), mais le mécanisme de protection des futures tables n'est pas garanti. Il faut corriger ce comportement dans une migration contrôlée, en laissant remonter l'erreur afin de faire échouer la transaction de création de table. Ne pas corriger directement la base pendant cet audit.
+
+### 9.5 Fonctions et paiements
+
+- Les fonctions sensibles inspectées sont exécutables uniquement par les rôles prévus, sauf quelques fonctions trigger qui héritent de l'EXECUTE public mais ne peuvent pas être appelées comme fonctions ordinaires.
+- `apply_payment_event` exige le rôle `service_role`, vérifie fournisseur, transaction, montant, devise, événement et empreinte de payload, et protège contre les doublons/régressions.
+- Aucune Edge Function webhook n'est actuellement déployée pour appeler ce RPC après validation cryptographique d'une notification du prestataire. Le traitement automatique des paiements n'est donc pas prêt.
+- `confirm_payment_manual` est limité aux rôles admin/finance et contrôle le montant/devise. Il s'agit d'un parcours manuel, pas d'une confirmation automatique.
+
+## 10. Récupération des sept migrations : limite technique confirmée
+
+La table `supabase_migrations.schema_migrations` expose uniquement les colonnes `version` et `name` pour les entrées interrogées. Elle conserve le registre des migrations appliquées, pas leur texte SQL source. Les sept noms/version sont récupérables, mais le contenu SQL original ne l'est pas depuis ce registre.
+
+Il serait dangereux de fabriquer des fichiers SQL à partir du schéma final : cela ne reproduirait pas nécessairement l'ordre, les garde-fous, les triggers, les policies et les intentions de chaque migration.
+
+Actions sûres :
+1. Chercher les sept fichiers SQL originaux dans les historiques Git, branches, PR, exports ou sauvegardes de l'environnement ayant exécuté les migrations.
+2. Vérifier le contenu retrouvé contre les objets distants et leur définition exacte.
+3. Si les sources originales sont introuvables, créer une baseline/snapshot documentée du schéma actuel dans un environnement local contrôlé, sans la marquer comme migration à rejouer sur la base déjà migrée.
+4. Ne jamais rejouer ces sept migrations sur le projet distant pour « resynchroniser » le dépôt.
+
+Les sept identifiants distants sont consignés dans la section 8.1. Aucun SQL n'a été généré ou appliqué dans cette opération.
+
+## 11. Tests possibles et limites
+
+Les contrôles statiques confirment RLS activé, les privilèges de tables et les droits EXECUTE des fonctions inspectées. Les tests dynamiques d'isolation entre deux artistes ne peuvent pas être certifiés à partir de la base actuelle, car les tables métier consultées ne contiennent aucune ligne et aucun compte de test dédié n'a été fourni.
+
+Avant production, il faudra créer deux comptes de test contrôlés et vérifier les refus/permissions pour anon, artiste A, artiste B, moderator, finance et admin, sans utiliser de comptes réels.
