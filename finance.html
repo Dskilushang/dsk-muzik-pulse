@@ -93,7 +93,7 @@
         const { data: roles, error } = await supabaseClient.rpc('dsk_current_roles');
         if (error || !Array.isArray(roles) || (!roles.includes('finance') && !roles.includes('admin'))) {
             alert('Accès réservé au service financier ou à l’administration.');
-            window.location.replace('minha-conta.html');
+            window.location.replace('index.html');
             return false;
         }
         document.getElementById('roleLabel').textContent = roles.includes('admin')
