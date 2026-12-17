@@ -49,6 +49,13 @@ test('role migration exposes only the authenticated facade and repairs trigger',
   assert.doesNotMatch(sql, /public\.has_role\(/i);
 });
 
+test('admin moderation writes go through audited server RPCs', () => {
+  const html = read('../tableau-admin.html');
+  assert.match(html, /rpc\(['"]dsk_moderate_artist['"]/);
+  assert.match(html, /rpc\(['"]dsk_moderate_media['"]/);
+  assert.match(html, /Motif obligatoire/);
+});
+
 test('local Supabase config cannot silently identify the production project', () => {
   const config = read('../supabase/config.toml');
   assert.match(config, /project_id\s*=\s*"dsk-muzik-pulse-local"/);
