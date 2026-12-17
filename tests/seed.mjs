@@ -197,16 +197,23 @@ export async function runSeed({ env = process.env, clientFactory } = {}) {
     accounts: {}
   };
 
-  for (const account of config.accounts) {
-    const user = await provisionAuthUser(admin, factory, config, account);
-    await ensureRole(admin, user, account);
-    await ensureUserProfile(admin, account, user);
-    const artistProfileId = await ensureArtistProfile(admin, config, account, user);
-    result.accounts[account.key] = {
-      userId: user.id,
-      role: account.role,
-      artistProfileId
-    };
+  try {
+    for (const account of config.accounts) {
+      const user = await provisionAuthUser(admin, factory, config, account);
+      await ensureRole(admin, user, account);
+      await ensureUserProfile(admin, account, user);
+      const artistProfileId = await ensureArtistProfile(admin, config, account, user);
+      result.accounts[account.key] = {
+        userId: user.id,
+        role: account.role,
+        artistProfileId
+      };
+    }
+  } catch (error) {
+    // Un seed interrompu peut avoir créé des identités avant l'échec.
+    // Joindre l'état partiel permet de les inventorier sans nettoyage automatique.
+    if (error && typeof error === 'object') error.partialResult = result;
+    throw error;
   }
 
   // Aucun mot de passe, aucune clé et aucune donnée sensible dans le résultat.
@@ -218,6 +225,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     .then(result => console.log(JSON.stringify(result, null, 2)))
     .catch(error => {
       console.error(`[E2E] ${error.code || 'SEED_FAILED'}: ${error.message}`);
+      if (error.partialResult) {
+        console.error('[E2E] Comptes traités avant interruption :');
+        console.error(JSON.stringify(error.partialResult, null, 2));
+      }
       process.exitCode = 1;
     });
 }
