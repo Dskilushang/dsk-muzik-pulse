@@ -51,18 +51,18 @@
         <p style="color: var(--gris); font-size: 14px; margin-bottom: 10px;">Choisissez votre méthode :</p>
         
         <!-- LES METHODES DE PAIEMENT AVEC VOS DONNÉES -->
-        <div class="metodo" onclick="selecionarMetodo(this, 'Unitel Money', '945 125 149', 'Nkilusisa Salomão Lutati')">
+        <div class="metodo" onclick="selecionarMetodo(this, 'Unitel Money', '945 125 149', 'Nkilusisa Salomão Lutati', 'unitel_money')">
             <strong>📱 Unitel Money</strong>
             <span>Paiement rapide via téléphone</span>
         </div>
 
-        <div class="metodo" onclick="selecionarMetodo(this, 'Afrimoney', '945 125 149', 'Nkilusisa Salomão Lutati')">
+        <div class="metodo" onclick="selecionarMetodo(this, 'Afrimoney', '945 125 149', 'Nkilusisa Salomão Lutati', 'afrimoney')">
             <strong>💳 Afrimoney</strong>
             <span>Paiement via Afrimoney</span>
         </div>
 
         <!-- NOUVEL IBAN ATLANTICO ICI -->
-        <div class="metodo" onclick="selecionarMetodo(this, 'Virement / Multicaixa', 'AO06.0055.0000.2163.9118.1011.7 (Atlântico)', 'Nkilusisa Salomão Lutati')">
+        <div class="metodo" onclick="selecionarMetodo(this, 'Virement / Multicaixa', 'AO06.0055.0000.2163.9118.1011.7 (Atlântico)', 'Nkilusisa Salomão Lutati', 'bank_transfer')">
             <strong>🏦 Virement Bancaire (Atlântico)</strong>
             <span>Multicaixa Express ou Virement</span>
         </div>
@@ -87,11 +87,11 @@
     <script>
         const supabaseClient = window.dskSupabase;
         const urlParams = new URLSearchParams(window.location.search);
-        const planoId = urlParams.get('plano') || 'viral';
+        const planoId = (urlParams.get('plano') || 'viral').toLowerCase();
         const planos = {
-            start: { nome: 'Start', preco: 'Gratuit', amountMinor: 0 },
-            viral: { nome: 'Viral', preco: '25.000 Kz / mois', amountMinor: 2500000 },
-            lenda: { nome: 'Lenda', preco: '40.000 Kz / mois', amountMinor: 4000000 }
+            start: { nome: 'Start', preco: '2.500 Kz / mois' },
+            viral: { nome: 'Viral', preco: '15.000 Kz / mois' },
+            lenda: { nome: 'Lenda', preco: '25.000 Kz / mois' }
         };
         const planoAtual = planos[planoId] || planos.viral;
         let metodoSelecionado = null;
@@ -99,15 +99,8 @@
         document.getElementById('nomePlano').textContent = 'Plan ' + planoAtual.nome;
         document.getElementById('precoPlano').textContent = planoAtual.preco;
 
-        if (planoId === 'start') {
-            document.querySelectorAll('.metodo').forEach(element => element.style.display = 'none');
-            document.querySelector('p[style*="Choisissez votre méthode"]')?.remove();
-            document.getElementById('btnPagar').disabled = true;
-            document.getElementById('btnPagar').textContent = 'Le plan gratuit sera activé depuis votre compte';
-        }
-
-        function selecionarMetodo(elemento, nome, numero, titular) {
-            metodoSelecionado = nome;
+        function selecionarMetodo(elemento, nome, numero, titular, providerCode) {
+            metodoSelecionado = providerCode;
             document.querySelectorAll('.metodo').forEach(m => m.classList.remove('ativo'));
             elemento.classList.add('ativo');
             document.getElementById('detalhePagamento').classList.add('ativo');
@@ -119,46 +112,35 @@
         }
 
         async function pagar() {
-            if (!supabaseClient) {
-                alert('Service Supabase indisponible.');
-                return;
-            }
-            if (planoId === 'start') {
-                alert('Le plan gratuit ne nécessite aucun paiement. La gestion de son activation sera disponible dans votre compte.');
-                return;
-            }
+            if (!supabaseClient) { alert('Service Supabase indisponible.'); return; }
             const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
             if (sessionError || !sessionData.session) {
                 alert('Connectez-vous avant de soumettre une demande de paiement.');
                 window.location.href = 'login.html';
                 return;
             }
-            if (!metodoSelecionado) {
-                alert('Sélectionnez une méthode de paiement.');
-                return;
-            }
-
+            if (!metodoSelecionado) { alert('Sélectionnez une méthode de paiement.'); return; }
             const btn = document.getElementById('btnPagar');
             btn.disabled = true;
-            btn.textContent = 'Enregistrement...';
-
-            const { error } = await supabaseClient.from('payment_transactions').insert({
-                user_id: sessionData.session.user.id,
-                plan_code: planoId,
-                amount_minor: planoAtual.amountMinor,
-                currency_code: 'AOA',
-                provider: metodoSelecionado,
-                status: 'pending'
-            });
-
-            if (error) {
-                alert('Impossible d’enregistrer la demande : ' + error.message);
+            btn.textContent = 'Enregistrement sécurisé...';
+            const requestKey = (window.crypto && typeof window.crypto.randomUUID === 'function') ? window.crypto.randomUUID() : null;
+            if (!requestKey) {
+                alert('Ce navigateur ne permet pas de générer une clé de demande sécurisée. Mettez votre navigateur à jour.');
                 btn.disabled = false;
                 btn.textContent = "J'ai effectué le paiement";
                 return;
             }
-
-            alert('Votre demande a été enregistrée dans Supabase avec le statut « en attente ». Votre abonnement ne sera pas activé avant vérification réelle de la réception du paiement.');
+            const { data, error } = await supabaseClient.functions.invoke('create-payment-request', {
+                body: { plan_code: planoId, provider: metodoSelecionado, request_key: requestKey }
+            });
+            if (error || !data || data.mode !== 'pending' || !data.id) {
+                console.error('[DSK] Demande de paiement refusée :', error || data);
+                alert((data && data.error) ? data.error : 'Impossible de créer la demande. Aucun abonnement n’a été activé.');
+                btn.disabled = false;
+                btn.textContent = "J'ai effectué le paiement";
+                return;
+            }
+            alert('Demande enregistrée avec le statut « en attente ». Référence : ' + data.id + '. Votre abonnement ne sera activé qu’après vérification réelle du paiement.');
             window.location.href = 'minha-conta.html';
         }
     </script>
