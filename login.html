@@ -115,35 +115,48 @@
         async function assurerProfils(user, nomSaisi) {
             const nom = nomSaisi || user.user_metadata?.display_name || user.email.split('@')[0];
 
-            const { error: profilErreur } = await supabaseClient
+            // La connexion ne doit jamais transformer un compte staff ou ordinaire en artiste.
+            const { data: profilExistant, error: lectureProfilErreur } = await supabaseClient
                 .from('user_profiles')
-                .upsert({
-                    user_id: user.id,
-                    display_name: nom,
-                    email: user.email,
-                    preferred_language: 'fr'
-                }, { onConflict: 'user_id' });
-
-            if (profilErreur) throw profilErreur;
-
-            const { data: artiste, error: lectureErreur } = await supabaseClient
-                .from('artist_profiles')
-                .select('id')
+                .select('user_id')
                 .eq('user_id', user.id)
                 .maybeSingle();
 
-            if (lectureErreur) throw lectureErreur;
+            if (lectureProfilErreur) throw lectureProfilErreur;
 
-            if (!artiste) {
-                const { error: creationErreur } = await supabaseClient
-                    .from('artist_profiles')
+            if (!profilExistant) {
+                const { error: creationProfilErreur } = await supabaseClient
+                    .from('user_profiles')
                     .insert({
                         user_id: user.id,
-                        artist_name: nom,
-                        slug: slugArtiste(nom, user.id),
-                        publication_status: 'pending'
+                        display_name: nom,
+                        email: user.email,
+                        preferred_language: 'fr'
                     });
-                if (creationErreur) throw creationErreur;
+                if (creationProfilErreur) throw creationProfilErreur;
+            }
+
+            // Seuls les comptes issus du formulaire d'inscription artiste reçoivent un profil artiste.
+            if (user.user_metadata?.account_type === 'artist') {
+                const { data: artiste, error: lectureArtisteErreur } = await supabaseClient
+                    .from('artist_profiles')
+                    .select('id')
+                    .eq('user_id', user.id)
+                    .maybeSingle();
+
+                if (lectureArtisteErreur) throw lectureArtisteErreur;
+
+                if (!artiste) {
+                    const { error: creationArtisteErreur } = await supabaseClient
+                        .from('artist_profiles')
+                        .insert({
+                            user_id: user.id,
+                            artist_name: nom,
+                            slug: slugArtiste(nom, user.id),
+                            publication_status: 'pending'
+                        });
+                    if (creationArtisteErreur) throw creationArtisteErreur;
+                }
             }
 
             localStorage.setItem('dsk_nome_artista', nom);
@@ -192,7 +205,7 @@
             const { data, error } = await supabaseClient.auth.signUp({
                 email,
                 password: senha,
-                options: { data: { display_name: nome } }
+                options: { data: { display_name: nome, account_type: 'artist' } }
             });
 
             if (error) {
