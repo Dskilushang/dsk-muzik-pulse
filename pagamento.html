@@ -45,7 +45,7 @@
         
         <div class="plan-info">
             <h3 id="nomePlano">Plan Viral</h3>
-            <p id="precoPlano" style="color: var(--gris);">25.000 Kz / mois</p>
+            <p id="precoPlano" style="color: var(--gris);">15.000 Kz / mois</p>
         </div>
 
         <p style="color: var(--gris); font-size: 14px; margin-bottom: 10px;">Choisissez votre méthode :</p>
@@ -89,9 +89,9 @@
         const urlParams = new URLSearchParams(window.location.search);
         const planoId = urlParams.get('plano') || 'viral';
         const planos = {
-            start: { nome: 'Start', preco: 'Gratuit', amountMinor: 0 },
-            viral: { nome: 'Viral', preco: '25.000 Kz / mois', amountMinor: 2500000 },
-            lenda: { nome: 'Lenda', preco: '40.000 Kz / mois', amountMinor: 4000000 }
+            start: { nome: 'Start', preco: '2.500 Kz / mois', amountMinor: 250000 },
+            viral: { nome: 'Viral', preco: '15.000 Kz / mois', amountMinor: 1500000 },
+            lenda: { nome: 'Lenda', preco: '25.000 Kz / mois', amountMinor: 2500000 }
         };
         const planoAtual = planos[planoId] || planos.viral;
         let metodoSelecionado = null;
