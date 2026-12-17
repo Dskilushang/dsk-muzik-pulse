@@ -39,6 +39,16 @@ test('admin pages use the private-backed role facade, not the revoked RPC', () =
   }
 });
 
+test('RLS event trigger is restored and no longer swallows failures', () => {
+  const sql = read('../supabase/migrations/20261206000300_restore_and_harden_rls_auto_enable.sql');
+  assert.match(sql, /create or replace function public\.rls_auto_enable\(\)/i);
+  assert.match(sql, /security definer/i);
+  assert.match(sql, /set search_path = pg_catalog/i);
+  assert.match(sql, /enable row level security/i);
+  assert.match(sql, /create event trigger ensure_rls/i);
+  assert.doesNotMatch(sql, /when others/i);
+});
+
 test('role migration exposes only the authenticated facade and repairs trigger', () => {
   const sql = read('../supabase/migrations/20261217210000_dsk_role_facade_and_artist_trigger.sql');
   assert.match(sql, /create or replace function public\.dsk_current_roles\(\)/i);
