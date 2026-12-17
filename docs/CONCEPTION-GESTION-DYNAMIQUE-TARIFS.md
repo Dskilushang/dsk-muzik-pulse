@@ -539,3 +539,42 @@ Les plafonds numériques et les éventuels coûts de dépassement restent à dé
 | Contrôle des droits | Vérification, preuves, réclamations, suspension et historique |
 | Validation juridique | Obligatoire avant activation commerciale en Angola |
 
+
+
+## Diligence juridique en Angola — éléments à confirmer avant lancement
+
+### État institutionnel à vérifier
+
+Le PLANACULT annexé au Decreto Presidencial n.º 82/25, publié au Diário da República, I Série, n.º 68, du 14 avril 2025, indique dans son diagnostic du système national des droits d'auteur que les deux entités de gestion collective reconnues et en fonctionnement sont l'AUDAC et l'UNAC-SA, et que la reconnaissance de SADIA a été révoquée.
+
+Cette mention officielle doit être prise en compte dans les vérifications institutionnelles. Une page du site de l'AUDAC consultée pendant la préparation du dossier mentionne encore SADIA parmi les associations liées à son réseau ; cette information en ligne paraît donc ne pas refléter entièrement l'état décrit dans le document officiel de 2025. Ne pas traiter cette page comme preuve du statut actuel de SADIA ou de son mandat.
+
+Sources publiques à remettre au conseil juridique :
+- Diário da República, Decreto Presidencial n.º 82/25, PLANACULT, I Série, n.º 68, 14 avril 2025, section 3.18 « Propriedade Intelectual », pages 12379–12380 : https://files.lex.ao/presidente-da-republica/2025/decreto-presidencial-n-o-82-25-de-14-de-abril/download/decreto-presidencial-n-o-82-25-de-14-de-abril_presidente-da-republica_lex-ao.pdf
+- Portail AUDAC : https://www.audac.ao/
+- Portail UNAC-SA : https://www.unacsa.ao/
+
+### Questions à soumettre à l'avocat angolais
+
+1. Confirmer le texte consolidé actuellement applicable à la Loi n.º 15/14 et ses règlements, ainsi que toute modification postérieure pertinente.
+2. Confirmer le statut, les autorisations administratives, le répertoire, les mandats et le champ territorial de l'AUDAC et de l'UNAC-SA.
+3. Déterminer, pour le streaming interactif à la demande, le téléchargement payant, la vente de fichiers numériques, la publicité, les abonnements d'auditeurs et la vidéo, quels droits doivent être obtenus directement auprès des titulaires et lesquels relèvent éventuellement d'une gestion collective.
+4. Vérifier les règles de cumul, de non-cumul ou de répartition entre droits d'auteur, droits des artistes interprètes et droits des producteurs de phonogrammes.
+5. Examiner les autorisations nécessaires pour les œuvres étrangères, les répertoires représentés par des sociétés étrangères et les territoires hors Angola.
+6. Valider le contrat artiste–plateforme, la licence non exclusive de distribution, les garanties de titularité, les autorisations de collaborateurs, les samples, beats, clips et pochettes.
+7. Valider les conditions de vente au fan, le droit d'usage du fichier téléchargé, les remboursements, les retraits et les litiges.
+8. Déterminer les obligations de déclaration, de collecte, de reddition de comptes, de fiscalité et de paiement des ayants droit.
+9. Examiner les règles de protection des données et les justificatifs à conserver dans les dossiers artistes et transactions.
+10. Identifier les autorisations, déclarations ou contrats à obtenir avant le lancement commercial de DSK MUZIK PULSE.
+
+### Questions à adresser séparément aux organismes de gestion collective
+
+- Quels répertoires et catégories de titulaires représentez-vous actuellement ?
+- Vos mandats couvrent-ils le streaming interactif et la mise à disposition à la demande sur une plateforme numérique ?
+- Couvrez-vous les droits d'auteur, les droits des interprètes, les droits des producteurs de phonogrammes, ou seulement certaines catégories ?
+- Quels usages nécessitent une licence auprès de votre organisme, et lesquels doivent être autorisés directement par les titulaires ?
+- Comment sont traités les catalogues étrangers, les œuvres coécrites et les artistes déjà représentés par un autre organisme ?
+- Quels tarifs, déclarations de répertoire, rapports d'utilisation et modalités de paiement s'appliquent à une plateforme comme DSK MUZIK PULSE ?
+- Quelles données et quel format de reporting attendez-vous pour calculer et répartir les droits ?
+
+Aucune réponse institutionnelle n'est présumée dans ce document. Les réponses doivent être obtenues par écrit et examinées par le conseil juridique avant toute mise en production.
