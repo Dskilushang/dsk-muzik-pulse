@@ -73,6 +73,20 @@ test('admin moderation writes go through audited server RPCs', () => {
   assert.match(html, /Motif obligatoire/);
 });
 
+test('artist URL submission uses submit_media instead of direct table insertion', () => {
+  const html = read('../minha-conta.html');
+  assert.match(html, /rpc\(['"]submit_media['"]/);
+  assert.doesNotMatch(html, /from\(['"]media_items['"]\)\s*\.insert\s*\(/);
+});
+
+test('no frontend page inserts payment transactions or media items directly', () => {
+  for (const path of ['../pagamento.html', '../minha-conta.html', '../divulgação.html']) {
+    const html = read(path);
+    assert.doesNotMatch(html, /from\(['"]payment_transactions['"]\)\s*\.insert\s*\(/);
+    assert.doesNotMatch(html, /from\(['"]media_items['"]\)\s*\.insert\s*\(/);
+  }
+});
+
 test('moderator receives only the scoped media queue, not artist administration', () => {
   const html = read('../tableau-admin.html');
   assert.match(html, /roles\.includes\('moderator'\)/);
