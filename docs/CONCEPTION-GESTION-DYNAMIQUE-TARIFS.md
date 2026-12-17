@@ -336,13 +336,17 @@ Avant développement, il faudra choisir explicitement si la plateforme prévoit 
 
 Pour chaque mécanisme retenu, définir les territoires, la devise, la base de calcul, les frais et commissions, les seuils et calendriers de paiement, les justificatifs, les contestations, les remboursements et le traitement de la fraude. Aucun revenu artiste ne doit être calculé ou annoncé avant que la source de données et la règle de calcul soient vérifiables.
 
-### 7. Décisions encore requises avant implémentation
+### 7. Décisions de conception retenues et points à valider avant implémentation
 
-- Valider ou ajuster les limites provisoires de taille et de durée par type de média.
-- Définir les quotas de stockage et de téléversement pour START, VIRAL et LENDA.
-- Décider si le public peut télécharger des œuvres ou uniquement les écouter/visionner en streaming.
-- Choisir les mécanismes de monétisation réellement prévus au lancement.
-- Définir les règles de droits, de réclamation et de retrait, puis les faire relire juridiquement.
+Les orientations produit suivantes sont retenues comme base de conception :
+
+- Quotas administrables par formule, avec limites distinctes configurables pour START, VIRAL et LENDA. Aucun forfait illimité n'est présumé.
+- Streaming public gratuit possible lorsque les droits et autorisations nécessaires sont vérifiés.
+- Téléchargement commercial facultatif, activé œuvre par œuvre après autorisation explicite des titulaires de droits concernés et paiement confirmé lorsque l'œuvre est vendue.
+- Architecture de monétisation multiple (ventes, publicité et rémunération liée aux écoutes/visionnages), avec activation progressive et sans promesse de rémunération avant validation des règles.
+- Accès public mixte : œuvres gratuites et œuvres payantes, selon les autorisations, le contrat et la configuration de chaque œuvre.
+
+Restent à définir avant implémentation : les valeurs chiffrées des quotas, les prix des œuvres, les commissions, les règles de partage entre ayants droit, les seuils et calendriers de paiement, les territoires, les taxes, les frais de paiement et les procédures de contestation. Ces paramètres ne doivent pas être inventés ni codés en dur.
 
 ## Hors périmètre de cette conception
 
@@ -350,3 +354,188 @@ Pour chaque mécanisme retenu, définir les territoires, la devise, la base de c
 - Aucun déploiement.
 - Aucune fusion de la PR #1.
 - Aucune modification des tarifs au-delà des valeurs de référence documentées.
+
+
+## Politique de droits, d'accès public, de ventes et de rémunération — décision de conception
+
+### 1. Principe directeur
+
+DSK MUZIK PULSE agit comme une plateforme de distribution et de diffusion dans les limites des autorisations contractuelles obtenues. Le dépôt d'un fichier, la possession d'un compte artiste ou l'approbation éditoriale d'une œuvre ne confèrent pas à la plateforme, à l'artiste déposant ou au public des droits de propriété intellectuelle qui ne leur appartiennent pas.
+
+L'artiste ou le déposant doit déclarer les droits qu'il détient et les autorisations qu'il a obtenues. Cette déclaration est nécessaire mais ne constitue pas, à elle seule, une preuve irréfutable de titularité. La plateforme doit prévoir une vérification proportionnée, un mécanisme de réclamation et une procédure de suspension/retrait.
+
+La plateforme ne doit exploiter une œuvre que pour les usages, territoires, durées, supports et modes de monétisation explicitement couverts par les autorisations et contrats applicables.
+
+### 2. Identifier les titulaires et les droits avant toute exploitation
+
+Selon l'œuvre et l'enregistrement, les personnes ou entités concernées peuvent comprendre :
+
+- auteur(s) des paroles ;
+- compositeur(s) et arrangeur(s), selon les droits concernés ;
+- artiste(s) interprète(s) et exécutant(s) ;
+- producteur du phonogramme ou titulaire du master ;
+- producteur audiovisuel, réalisateur ou autres titulaires de droits sur une vidéo ;
+- éditeur, label, coproducteurs, représentants ou organismes de gestion collective, lorsque leurs droits ou mandats sont concernés ;
+- titulaires de droits sur les samples, beats, instrumentaux, images, extraits, collaborations et autres éléments incorporés.
+
+Un artiste peut cumuler plusieurs rôles, mais l'application ne doit jamais supposer qu'un chanteur possède automatiquement les droits sur la composition, le master, un beat acheté, un sample ou une vidéo.
+
+Pour chaque œuvre, prévoir une fiche de droits avec, lorsque pertinent : titulaires, rôle, pourcentage ou quote-part documentée, preuve ou référence contractuelle, territoire, durée, usages autorisés, restrictions, statut de vérification et historique des modifications. Les parts déclarées par l'artiste ne deviennent pas des parts juridiquement validées sans les justificatifs et accords requis.
+
+### 3. Séparer les usages : streaming, communication publique et téléchargement
+
+Les autorisations doivent être distinctes au minimum pour :
+
+- héberger et stocker le fichier source ;
+- reproduire techniquement le fichier pour le traitement, la sauvegarde et le transcodage ;
+- mettre l'œuvre à disposition et la diffuser en streaming audio ;
+- diffuser ou mettre à disposition une vidéo ;
+- utiliser des extraits, pochettes et visuels pour la promotion ;
+- vendre une copie numérique ou accorder un téléchargement ;
+- proposer un accès hors ligne ou une écoute réservée à un abonnement ;
+- utiliser l'œuvre dans une publicité, une compilation ou une campagne promotionnelle.
+
+Une autorisation de streaming ne vaut pas automatiquement autorisation de vente ou de téléchargement. Une autorisation de vente ne transfère pas au fan les droits d'auteur ou les droits sur le master.
+
+### 4. Modèle d'accès public recommandé : gratuit et payant
+
+Le catalogue utilise un modèle mixte, configuré œuvre par œuvre :
+
+- **Gratuit en streaming** : le public peut écouter ou regarder sans payer lorsque cette exploitation est autorisée et que les licences nécessaires sont en place.
+- **Payant à l'achat** : le fan paie pour obtenir l'accès défini à une copie numérique ou à un téléchargement lorsque la vente et la reproduction/distribution correspondantes sont autorisées.
+- **Accès réservé** : une œuvre peut être réservée à une offre d'auditeur ou à une condition d'accès particulière uniquement si ce mécanisme est prévu au contrat et techniquement pris en charge.
+- **Promotion ou extrait** : des extraits gratuits peuvent être proposés si leur durée, leur usage et leur diffusion sont autorisés.
+
+Le statut gratuit ou payant doit être explicite et visible avant la lecture ou l'achat. Une œuvre ne doit jamais devenir payante ou téléchargeable à la suite d'un simple changement d'interface sans vérification des droits et information des personnes concernées.
+
+Le fait qu'une écoute soit gratuite pour le fan ne signifie pas que la diffusion est libre de droits ou sans rémunération éventuelle des titulaires. Les obligations de licence et de rémunération applicables doivent être vérifiées avant le lancement.
+
+### 5. Règles d'achat et de téléchargement pour le fan
+
+Le téléchargement est désactivé par défaut et activé séparément pour chaque œuvre après vérification des autorisations.
+
+Lorsqu'une œuvre est vendue :
+
+- le prix, la devise, le format livré et les conditions d'utilisation sont affichés avant paiement ;
+- la vente n'est considérée comme confirmée qu'après confirmation fiable du prestataire de paiement côté serveur ;
+- un lien de téléchargement contrôlé ou un accès à la bibliothèque du fan est créé après confirmation ;
+- le lien peut être temporaire et limité selon les règles de sécurité, sans empêcher l'accès légitime à un achat déjà effectué ;
+- la plateforme conserve une preuve de transaction, la version des conditions acceptées et l'identifiant de l'œuvre/version vendue ;
+- le fan obtient uniquement le droit d'usage personnel défini dans les conditions de vente, sous réserve du droit applicable ; il n'acquiert pas les droits d'auteur, le master ou le droit de redistribuer commercialement l'œuvre ;
+- les règles de remboursement, d'annulation, de nouvelle récupération du fichier et de traitement des paiements échoués doivent être définies et affichées avant le lancement.
+
+Ne pas promettre une protection absolue contre la copie : un fichier lisible peut être copié. La plateforme doit protéger les originaux, contrôler les accès et limiter les téléchargements non autorisés, sans prétendre rendre toute copie techniquement impossible.
+
+Le téléchargement hors ligne dans une application, le téléchargement du fichier original haute qualité et la vente d'une copie MP3/WAV sont des produits distincts. Ils doivent avoir des autorisations, prix et conditions spécifiques.
+
+### 6. Déclaration, vérification et gestion des réclamations
+
+Avant soumission, l'artiste doit renseigner les ayants droit et confirmer les autorisations nécessaires pour chacun des usages demandés. Le formulaire doit demander, selon le cas :
+
+- s'il est auteur, compositeur, interprète, producteur ou mandataire ;
+- l'identité des collaborateurs et titulaires connus ;
+- si le beat, l'instrumental, les samples et les images sont originaux, licenciés ou utilisés avec autorisation ;
+- les éventuelles restrictions territoriales, temporelles ou commerciales ;
+- les preuves de licence, cessions, mandats ou accords de collaboration disponibles.
+
+Les statuts de droits doivent être distincts du statut de modération : « déclaré », « justificatifs demandés », « en vérification », « vérifié pour certains usages », « contesté », « suspendu ». L'approbation éditoriale ne doit pas effacer un statut de droits incomplet ou contesté.
+
+Prévoir un canal de réclamation accessible aux titulaires de droits, un accusé de réception, la conservation des preuves, une évaluation par l'administration, une suspension proportionnée lorsque nécessaire, une demande de réponse à l'artiste et une décision motivée. Toute remise en ligne après contestation doit être tracée. Les obligations et délais exacts devront être définis par conseil juridique local.
+
+### 7. Modèle de revenus : sources séparées et activation progressive
+
+L'architecture financière doit distinguer les sources suivantes, sans les confondre avec les abonnements START, VIRAL et LENDA payés par les artistes :
+
+**A. Ventes numériques**
+- enregistrer le prix brut payé par le fan ;
+- enregistrer séparément frais du prestataire de paiement, taxes, remboursements et autres retenues légitimes ;
+- calculer le montant distribuable selon les contrats, les droits vérifiés et les règles légales applicables ;
+- calculer la commission de DSK MUZIK PULSE selon le contrat de distribution ;
+- produire un relevé détaillé par vente et par bénéficiaire.
+
+**B. Écoutes et visionnages**
+- collecter des événements de lecture fiables, dédupliqués et protégés contre la fraude ;
+- distinguer lectures brutes, lectures admissibles et lectures invalidées ;
+- ne pas attribuer une valeur monétaire fixe à une écoute avant d'avoir défini une source de revenus et une méthode de répartition vérifiables ;
+- ne calculer une rémunération que sur les revenus réellement encaissés et selon les contrats/licences applicables.
+
+**C. Publicité**
+- enregistrer les revenus publicitaires réellement encaissés, les frais et les périodes ;
+- définir les contenus et territoires éligibles ;
+- établir une règle de partage contractuelle et vérifiable ;
+- ne pas afficher de revenu publicitaire estimé comme un montant dû.
+
+**D. Abonnements d'auditeurs ou accès réservés**
+- traiter ces paiements séparément des abonnements des artistes ;
+- définir les contenus inclus, les droits de diffusion et la méthode de répartition d'une éventuelle cagnotte ;
+- ne pas supposer qu'un abonnement artiste donne droit à des revenus d'écoute.
+
+La cible fonctionnelle est une architecture multi-sources (« multiple »). L'activation commerciale doit être progressive : les ventes, la publicité et les paiements basés sur les écoutes ne doivent être activés qu'après validation des contrats, du prestataire, de la comptabilité, des contrôles antifraude et des tests de versement. Au lancement, la plateforme peut publier des œuvres autorisées et mesurer les usages sans promettre de rémunération non encore opérationnelle.
+
+### 8. Répartition financière : aucune commission arbitraire
+
+Aucun pourcentage fixe entre artiste, ayants droit et plateforme n'est décidé dans ce document.
+
+Pour chaque source de revenus, le contrat et le moteur de calcul devront préciser :
+
+- la définition du revenu brut et du revenu net distribuable ;
+- les frais de paiement et frais techniques déductibles, s'ils le sont contractuellement et légalement ;
+- les taxes, retenues et remboursements ;
+- la part de chaque ayant droit et la preuve qui justifie cette part ;
+- la commission de la plateforme et les services couverts ;
+- les seuils, devises, délais, moyens et justificatifs de paiement ;
+- les traitements des litiges, soldes négatifs, remboursements et fraudes.
+
+Ne pas recopier automatiquement les répartitions d'une autre plateforme, d'un organisme de gestion collective ou d'un distributeur. Les règles applicables en Angola, les mandats des organismes de gestion collective et les contrats des titulaires doivent être examinés par un juriste et un spécialiste comptable avant fixation des pourcentages.
+
+### 9. Registre financier et espace artiste
+
+Le système doit conserver des écritures traçables et non destructives pour chaque vente, revenu publicitaire, période de calcul, écoute admissible, retenue, remboursement et versement.
+
+L'espace artiste doit distinguer clairement :
+- revenus bruts ;
+- frais et retenues ;
+- montant net calculé ;
+- montant en attente de validation ;
+- montant disponible au paiement ;
+- montant payé, date, référence et justificatif ;
+- éventuel montant contesté ou bloqué.
+
+Chaque ligne doit être rattachée à une source, une période, une œuvre, une transaction et une règle de répartition versionnée. Une modification de règle ne doit pas recalculer silencieusement les périodes déjà clôturées. Les corrections doivent produire des écritures d'ajustement auditables.
+
+### 10. Conditions de mise en production
+
+Avant d'activer une vente ou une rémunération, vérifier au minimum :
+
+1. contrat de distribution et autorisations signés pour les usages concernés ;
+2. identification et traitement des ayants droit et des éventuels mandats collectifs ;
+3. validation juridique locale des contrats, des conditions de vente et des règles de retrait ;
+4. prix, devise, taxes, frais et prestataire de paiement confirmés ;
+5. calcul de répartition testé sur plusieurs titulaires et collaborations ;
+6. rapprochement entre transactions encaissées, remboursements, soldes et versements ;
+7. mécanismes antifraude pour écoutes, achats et comptes ;
+8. relevés compréhensibles et piste d'audit disponible pour l'artiste et l'administration.
+
+Tant que ces conditions ne sont pas satisfaites, les fonctionnalités financières concernées restent désactivées ou en mode test. Aucun revenu ne doit être annoncé comme acquis.
+
+### 11. Quotas et administration — décision retenue
+
+Les quotas seront administrables par formule, avec des limites START, VIRAL et LENDA configurables depuis l'administration. Le système doit suivre séparément les originaux, les versions transcodées, le volume de téléversement par période et le nombre d'œuvres. Aucun forfait illimité n'est prévu par défaut.
+
+Les plafonds numériques et les éventuels coûts de dépassement restent à définir après mesure des coûts de stockage, de transcodage et de diffusion. Une modification de quota doit être historisée et ne doit pas supprimer ou dépublier automatiquement les contenus existants.
+
+### 12. Résumé des orientations retenues
+
+| Sujet | Orientation de conception |
+|---|---|
+| Quotas | Administrables par formule ; limites chiffrées à définir |
+| Écoute / visionnage | Gratuit possible, si les droits et licences sont autorisés |
+| Téléchargement | Désactivé par défaut ; vente/téléchargement autorisé œuvre par œuvre |
+| Accès public | Mixte : gratuit, payant ou réservé selon les droits et le contrat |
+| Revenus | Architecture multiple : ventes, publicité, écoutes/visionnages et accès réservés |
+| Paiement artiste | Uniquement selon revenus encaissés, droits vérifiés et règles contractuelles |
+| Commission plateforme | À négocier et valider ; aucun pourcentage arbitraire |
+| Droit du fan | Accès ou licence d'usage définie ; aucun transfert de propriété intellectuelle |
+| Contrôle des droits | Vérification, preuves, réclamations, suspension et historique |
+| Validation juridique | Obligatoire avant activation commerciale en Angola |
+
