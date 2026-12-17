@@ -125,9 +125,9 @@ Les politiques RLS restent restrictives. Aucun secret `service_role` ne doit êt
 - **Préavis :** 7 jours calendaires avant le renouvellement concerné. Le délai doit être configurable depuis l'administration.
 - **START :** abonnement payant à 2 500 Kz/mois, sans période gratuite.
 
-## Décision restant à confirmer avant l'implémentation
+## Décisions complémentaires validées avant l'implémentation
 
-- **Date d'effet par défaut :** les nouveaux prix doivent-ils s'appliquer immédiatement aux nouveaux abonnements dès leur publication, tout en permettant à l'administrateur de programmer une date future ? Pour les abonnés existants, le nouveau prix reste soumis au préavis de 7 jours avant le renouvellement.
+- **Date d'effet — validée :** par défaut, un nouveau tarif s'applique immédiatement aux nouveaux abonnements dès sa publication. L'administrateur peut aussi programmer une date d'effet future. Pour les abonnés existants, le nouveau tarif s'applique uniquement au prochain renouvellement, après notification au moins 7 jours calendaires à l'avance.
 
 ## Hors périmètre de cette conception
 
