@@ -40,7 +40,7 @@ test('admin pages use the private-backed role facade, not the revoked RPC', () =
 });
 
 test('RLS event trigger is restored and no longer swallows failures', () => {
-  const sql = read('../supabase/migrations/20261206000300_restore_and_harden_rls_auto_enable.sql');
+  const sql = read('../supabase/migrations/202612060002_storage_bucket.sql');
   assert.match(sql, /create or replace function public\.rls_auto_enable\(\)/i);
   assert.match(sql, /security definer/i);
   assert.match(sql, /set search_path = pg_catalog/i);
