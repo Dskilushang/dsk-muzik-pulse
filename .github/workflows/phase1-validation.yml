@@ -1,0 +1,52 @@
+name: Phase 1 — local validation
+
+on:
+  push:
+    branches:
+      - fix/phase1-payment-and-access
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Run offline contract and seed safety tests
+        run: node --test tests/phase1-contracts.test.mjs tests/seed.test.mjs
+
+      - name: Start disposable local Supabase
+        run: supabase start
+
+      - name: Apply every migration to the disposable local database
+        run: supabase db reset
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check payment Edge Function
+        run: deno check supabase/functions/create-payment-request/index.ts
+
+      - name: Stop disposable local Supabase
+        if: always()
+        run: supabase stop --no-backup || true
