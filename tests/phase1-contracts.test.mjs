@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('payment page never writes payment_transactions from the browser', () => {
+  const html = read('../pagamento.html');
+  assert.doesNotMatch(html, /from\(['"]payment_transactions['"]\)\s*\.insert\s*\(/);
+  assert.match(html, /functions\.invoke\(['"]create-payment-request['"]/);
+  assert.match(html, /plan_code:\s*planoId/);
+  assert.match(html, /request_key:\s*requestKeyForAttempt/);
+  assert.match(html, /unitel_money/);
+  assert.match(html, /afrimoney/);
+  assert.match(html, /bank_transfer/);
+  assert.match(html, /2\.500 Kz \/ mois/);
+  assert.match(html, /15\.000 Kz \/ mois/);
+  assert.match(html, /25\.000 Kz \/ mois/);
+});
+
+test('payment Edge Function uses user JWT and does not require service_role', () => {
+  const source = read('../supabase/functions/create-payment-request/index.ts');
+  assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE_KEY|service_role/i);
+  assert.match(source, /SUPABASE_ANON_KEY/);
+  assert.match(source, /auth\.getUser\(token\)/);
+  assert.match(source, /rpc\('create_payment_request'/);
+  assert.match(source, /16384/);
+  assert.match(source, /unitel_money/);
+  assert.match(source, /afrimoney/);
+  assert.match(source, /bank_transfer/);
+  assert.match(source, /isUuid\(input\.request_key\)/);
+});
+
+test('admin pages use the private-backed role facade, not the revoked RPC', () => {
+  for (const path of ['../espace-admin.html', '../tableau-admin.html']) {
+    const html = read(path);
+    assert.match(html, /rpc\(['"]dsk_current_roles['"]\)/);
+    assert.doesNotMatch(html, /rpc\(['"]has_role['"]/);
+  }
+});
+
+test('role migration exposes only the authenticated facade and repairs trigger', () => {
+  const sql = read('../supabase/migrations/20261217210000_dsk_role_facade_and_artist_trigger.sql');
+  assert.match(sql, /create or replace function public\.dsk_current_roles\(\)/i);
+  assert.match(sql, /security definer/i);
+  assert.match(sql, /revoke all on function public\.dsk_current_roles\(\) from public, anon/i);
+  assert.match(sql, /grant execute on function public\.dsk_current_roles\(\) to authenticated/i);
+  assert.match(sql, /private\.has_role\('admin'\)/i);
+  assert.doesNotMatch(sql, /public\.has_role\(/i);
+});
+
+test('local Supabase config cannot silently identify the production project', () => {
+  const config = read('../supabase/config.toml');
+  assert.match(config, /project_id\s*=\s*"dsk-muzik-pulse-local"/);
+  assert.match(config, /verify_jwt\s*=\s*true/);
+  assert.doesNotMatch(config, /kzjaonblcijfynimauti/);
+});
+
+test('all seven remotely applied migration sources are present under their exact versions', () => {
+  const names = [
+    '20261217022813_dsk_security_privilege_baseline.sql',
+    '20261217023143_dsk_security_storage_audit.sql',
+    '20261217023305_dsk_payments_uploads.sql',
+    '20261217023332_dsk_private_role_helper.sql',
+    '20261217023348_dsk_private_storage_guard.sql',
+    '20261217023457_dsk_tips_policy_consolidation.sql',
+    '20261217023500_dsk_fk_indexes.sql'
+  ];
+  for (const name of names) {
+    assert.equal(existsSync(new URL('../supabase/migrations/' + name, import.meta.url)), true, name);
+  }
+});
