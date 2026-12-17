@@ -56,6 +56,15 @@ test('admin moderation writes go through audited server RPCs', () => {
   assert.match(html, /Motif obligatoire/);
 });
 
+test('plan bootstrap uses the approved paid prices and refuses mismatched existing plans', () => {
+  const sql = read('../supabase/migrations/20261217211000_dsk_seed_subscription_plans.sql');
+  assert.match(sql, /\('start', 'START', 250000, 'AOA', 'monthly'/);
+  assert.match(sql, /\('viral', 'VIRAL', 1500000, 'AOA', 'monthly'/);
+  assert.match(sql, /\('lenda', 'LENDA', 2500000, 'AOA', 'monthly'/);
+  assert.match(sql, /on conflict \(code\) do nothing/i);
+  assert.match(sql, /raise exception/i);
+});
+
 test('local Supabase config cannot silently identify the production project', () => {
   const config = read('../supabase/config.toml');
   assert.match(config, /project_id\s*=\s*"dsk-muzik-pulse-local"/);
