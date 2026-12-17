@@ -26,7 +26,7 @@ Ces montants sont des valeurs initiales, pas des tarifs permanents.
 - `pagamento.html` contient un objet JavaScript `planos` avec les prix et montants codés en dur.
 - `tableau-admin.html` gère actuellement les profils artistes et la modération des œuvres ; aucune interface de gestion des formules ou des tarifs n'y est présente.
 - `espace-admin.html` authentifie l'administrateur via Supabase Auth puis contrôle le rôle `admin` avec RPC `has_role`.
-- Les chemins des Edge Functions ne sont pas présents dans l'arbre du dépôt `main), alors que deux fonctions sont déployées dans le projet Supabase.
+- Les chemins des Edge Functions ne sont pas présents dans l'arbre du dépôt `main`, alors que deux fonctions sont déployées dans le projet Supabase.
 
 ### Base Supabase distante — lecture seule
 
@@ -58,11 +58,17 @@ Conserver `subscription_plans` comme catalogue stable des formules (code, nom, c
 
 Les anciennes versions ne sont jamais écrasées ni supprimées lors d'une hausse ou d'une baisse de tarif. Une modification planifiée peut être préparée avec une date d'entrée en vigueur future.
 
-### 2. Protection des abonnements existants
+### 2. Protection des abonnements existants et renouvellement
 
 Ajouter à l'abonnement une référence à la version tarifaire acceptée (par exemple `price_version_id`). Lors de la création d'une demande de paiement, le serveur choisit la version en vigueur et enregistre le montant exact dans la transaction. Lors de la confirmation, l'abonnement conserve cette même version.
 
-Un changement de tarif ne doit jamais recalculer rétroactivement le montant d'une transaction déjà créée ni modifier le prix contractuel d'un abonnement déjà payé. La règle exacte de renouvellement (prix historique ou nouveau tarif au prochain renouvellement) devra être explicitement définie avant l'activation d'un système de renouvellement automatique.
+Un changement de tarif ne doit jamais recalculer rétroactivement le montant d'une transaction déjà créée ni modifier le prix de la période déjà payée.
+
+**Politique de renouvellement validée :** le nouveau tarif s'applique au prochain renouvellement après notification préalable. La période déjà payée reste au tarif accepté au moment de son paiement. L'artiste peut résilier avant le renouvellement concerné et conserve l'accès jusqu'à la fin de la période payée.
+
+**Préavis validé : 7 jours calendaires avant le renouvellement concerné.** Le délai doit être configurable par l'administration plutôt que figé dans le code. Le système doit enregistrer l'ancien tarif, le nouveau tarif, la date prévue d'effet, la date d'envoi et le canal de notification, ainsi que le résultat de l'envoi si disponible.
+
+La notification doit indiquer clairement l'ancien et le nouveau prix, la date du prochain renouvellement au nouveau tarif et la manière de résilier avant ce renouvellement. Si la notification ne peut pas être envoyée ou si le préavis minimal n'est pas respecté, le système ne doit pas appliquer silencieusement le nouveau tarif à ce renouvellement : il doit conserver le tarif antérieur pour le renouvellement concerné ou reporter l'application, selon une règle à implémenter et tester explicitement.
 
 ### 3. Interface d'administration
 
@@ -72,53 +78,56 @@ Ajouter une section « Formules et tarifs » à `tableau-admin.html`, visible un
 - modifier le prix avec validation (entier positif en unité mineure, affichage Kz) ;
 - activer/désactiver une formule ;
 - programmer une date d'effet ;
-- afficher l'historique des versions et l'auteur du changement ;
+- configurer le préavis de notification (7 jours calendaires par défaut) ;
+- afficher l'historique des versions, des notifications et l'auteur du changement ;
 - demander une confirmation avant publication d'un nouveau tarif.
 
-### 4. Écriture serveur uniquement
+### 4. Protection serveur et notification
 
 Ne pas autoriser le navigateur à modifier directement `subscription_plans` ou les versions tarifaires.
 
 Créer une fonction RPC sécurisée ou une Edge Function d'administration qui :
+
 - exige une session authentifiée ;
 - vérifie le rôle via `private.has_role('admin')` côté serveur ;
 - valide formule, montant, devise et date d'effet ;
 - crée une nouvelle version sans altérer les précédentes ;
+- planifie les notifications à envoyer au moins 7 jours calendaires avant le renouvellement concerné ;
+- journalise chaque tentative et résultat d'envoi, avec le tarif annoncé, la date prévue d'effet et le canal ;
 - écrit une entrée dans `admin_audit_logs` ;
 - refuse les changements non autorisés.
 
-Les politiques RLS restent restrictives. Aucun secret `service_role` ne doit être exposé dans le navigateur.
+Les politiques RLS restent restrictives. Aucun secret `service_role` ne doit être exposé dans le navigateur. Le mécanisme d'envoi (notification dans l'application, e-mail ou autre canal) reste à définir en fonction des coordonnées et moyens de contact réellement disponibles.
 
 ### 5. Parcours public et paiement
 
 - `index.html` et `pagamento.html` lisent le catalogue et le tarif courant depuis Supabase, au lieu de contenir des prix codés en dur.
 - Le navigateur ne décide jamais du montant à payer.
 - `pagamento.html` appelle l'Edge Function `create-payment-request` avec le code de formule et le fournisseur ; le serveur lit la version tarifaire active et crée la transaction.
-- Le parcours START doit être converti explicitement en formule payante : retirer la branche gratuite de l'Edge Function et revoir `activate_free_plan` après analyse des dépendances. Ne pas simplement changer le texte affiché.
+- **START est confirmé comme abonnement payant à 2 500 Kz/mois, sans période gratuite.** Le parcours START doit donc être converti explicitement en formule payante : retirer la branche gratuite de l'Edge Function et revoir `activate_free_plan` après analyse des dépendances. Ne pas simplement changer le texte affiché.
 - Les moyens de paiement et la confirmation financière restent distincts : une demande créée est `pending`, et l'abonnement n'est activé qu'après vérification réelle du paiement.
 
 ## Séquence d'implémentation proposée
 
-1. Valider la conception et la politique de renouvellement.
+1. Valider la conception et les règles de renouvellement et de notification.
 2. Créer une branche dédiée à l'implémentation, sans toucher à `main`.
 3. Préparer une migration versionnée : table des versions tarifaires, clés étrangères, contraintes, index, RLS et fonctions serveur.
 4. Insérer les trois tarifs initiaux dans une migration contrôlée : START 250000, VIRAL 1500000, LENDA 2500000 unités mineures (conversion ×100 à confirmer avec le fournisseur de paiement).
 5. Adapter les RPC et l'Edge Function pour utiliser la version tarifaire en vigueur et stocker le prix accepté.
-6. Ajouter l'interface d'administration et l'affichage public dynamique.
-7. Tester les scénarios : lecture publique des tarifs actifs, refus des écritures directes, modification réservée à l'admin, planification future, historique immuable, création de paiement, prix stable d'une transaction existante, formule désactivée, et START payant.
-8. Faire relire les différences et les résultats de tests avant toute fusion ou application en production.
+6. Ajouter le mécanisme de notification avec préavis configurable de 7 jours calendaires et journalisation des envois.
+7. Ajouter l'interface d'administration et l'affichage public dynamique.
+8. Tester les scénarios : lecture publique des tarifs actifs, refus des écritures directes, modification réservée à l'admin, planification future, notification dans les délais, échec d'envoi, historique immuable, création de paiement, prix stable d'une transaction existante, formule désactivée, résiliation avant renouvellement et START payant.
+9. Faire relire les différences et les résultats de tests avant toute fusion ou application en production.
 
-## Décisions métier
+## Décisions métier validées
 
-### Renouvellement — validé
+- **Renouvellement (option B) :** le nouveau tarif s'applique au prochain renouvellement après notification préalable. Le prix de la période déjà payée reste inchangé. L'artiste peut résilier avant le renouvellement et conserve l'accès jusqu'à la fin de la période payée.
+- **Préavis :** 7 jours calendaires avant le renouvellement concerné. Le délai doit être configurable depuis l'administration.
+- **START :** abonnement payant à 2 500 Kz/mois, sans période gratuite.
 
-Option B retenue : le nouveau tarif s'applique au prochain renouvellement après notification préalable. Une période déjà payée conserve son prix. L'abonné peut résilier avant le renouvellement et garde l'accès jusqu'à l'échéance payée. La notification, le tarif annoncé et la date d'effet doivent être historisés.
+## Décision restant à confirmer avant l'implémentation
 
-## Décisions restant à confirmer avant l'implémentation
-
-- **Renouvellement — décision validée (option B) :** le nouveau tarif s'applique au prochain renouvellement, après notification préalable. Le prix d'une période déjà payée reste inchangé. L'abonné peut résilier avant le renouvellement et conserve l'accès jusqu'à la fin de la période payée. Le système doit historiser l'ancien prix, le nouveau prix, la date et le canal de notification, ainsi que la date d'effet.
-- **Date d'effet :** les nouveaux prix s'appliquent-ils immédiatement par défaut, avec possibilité de programmer une date future ?
-- **START :** confirmer qu'il s'agit bien d'un abonnement payant à 2 500 Kz/mois et non d'une formule gratuite avec options payantes.
+- **Date d'effet par défaut :** les nouveaux prix doivent-ils s'appliquer immédiatement aux nouveaux abonnements dès leur publication, tout en permettant à l'administrateur de programmer une date future ? Pour les abonnés existants, le nouveau prix reste soumis au préavis de 7 jours avant le renouvellement.
 
 ## Hors périmètre de cette conception
 
