@@ -65,7 +65,8 @@ Deno.serve(async (request: Request) => {
     if (typeof input.plan_code !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(input.plan_code)) {
       return json(422, { error: 'Plan invalide' });
     }
-    if (!['unitel_money', 'afrimoney', 'bank_transfer'].includes(String(input.provider)) ||
+    const providers = new Set(['unitel_money', 'afrimoney', 'bank_transfer']);
+    if (typeof input.provider !== 'string' || !providers.has(input.provider) ||
         !isUuid(input.request_key)) {
       return json(422, { error: 'Méthode de paiement ou clé de demande invalide' });
     }
