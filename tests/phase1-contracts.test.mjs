@@ -122,8 +122,8 @@ test('staff login routes admin, moderator, finance and ordinary accounts separat
 
 test('moderation and finance SECURITY DEFINER functions use the private role helper', () => {
   const sql = read('../supabase/migrations/20261217210000_dsk_role_facade_and_artist_trigger.sql');
-  assert.match(sql, /as \\$dsk_rls\\$/);
-  assert.match(sql, /do \\$dsk_event\\$/);
+  assert.match(sql, /as \$dsk_rls\$/);
+  assert.match(sql, /do \$dsk_event\$/);
   assert.match(sql, /dsk_moderate_artist[\s\S]*?private\.has_role\('admin'\)/);
   assert.match(sql, /dsk_moderate_media[\s\S]*?private\.has_role\('moderator'\)/);
   assert.match(sql, /confirm_payment_manual[\s\S]*?private\.has_role\('finance'\)/);
