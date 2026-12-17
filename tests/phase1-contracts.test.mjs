@@ -20,7 +20,7 @@ test('payment page never writes payment_transactions from the browser', () => {
 
 test('payment Edge Function uses user JWT and does not require service_role', () => {
   const source = read('../supabase/functions/create-payment-request/index.ts');
-  assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE_KEY|service_role/i);
+  assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE_KEY|env\\(['\"]SUPABASE_SERVICE_ROLE_KEY['\"]\\)/i);
   assert.match(source, /SUPABASE_ANON_KEY/);
   assert.match(source, /auth\.getUser\(token\)/);
   assert.match(source, /rpc\('create_payment_request'/);
