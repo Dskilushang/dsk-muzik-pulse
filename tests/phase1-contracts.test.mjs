@@ -73,6 +73,43 @@ test('admin moderation writes go through audited server RPCs', () => {
   assert.match(html, /Motif obligatoire/);
 });
 
+test('moderator receives only the scoped media queue, not artist administration', () => {
+  const html = read('../tableau-admin.html');
+  assert.match(html, /roles\.includes\('moderator'\)/);
+  assert.match(html, /rpc\(['"]dsk_moderation_queue['"]/);
+  assert.match(html, /sec-artistes/);
+  assert.match(html, /menu-finance/);
+});
+
+test('finance page is restricted to finance or admin and confirms through the server RPC', () => {
+  const html = read('../finance.html');
+  assert.match(html, /roles\.includes\('finance'\)/);
+  assert.match(html, /roles\.includes\('admin'\)/);
+  assert.match(html, /rpc\(['"]confirm_payment_manual['"]/);
+  assert.match(html, /p_amount:\s*Number\(payment\.amount_minor\)/);
+});
+
+test('staff login routes admin, moderator, finance and ordinary accounts separately', () => {
+  const html = read('../login.html');
+  assert.match(html, /roles\.includes\('admin'\) \|\| roles\.includes\('moderator'\)/);
+  assert.match(html, /roles\.includes\('finance'\)/);
+  assert.match(html, /return artiste \? 'minha-conta\.html' : 'index\.html'/);
+});
+
+test('moderation and finance SECURITY DEFINER functions use the private role helper', () => {
+  const sql = read('../supabase/migrations/20261217210000_dsk_role_facade_and_artist_trigger.sql');
+  assert.match(sql, /dsk_moderate_artist[\s\S]*?private\.has_role\('admin'\)/);
+  assert.match(sql, /dsk_moderate_media[\s\S]*?private\.has_role\('moderator'\)/);
+  assert.match(sql, /confirm_payment_manual[\s\S]*?private\.has_role\('finance'\)/);
+});
+
+test('moderation queue is limited to admin and moderator', () => {
+  const sql = read('../supabase/migrations/20261217212000_dsk_moderation_queue.sql');
+  assert.match(sql, /private\.has_role\('admin'\) or private\.has_role\('moderator'\)/);
+  assert.match(sql, /revoke all on function public\.dsk_moderation_queue\(\) from public, anon/i);
+  assert.match(sql, /grant execute on function public\.dsk_moderation_queue\(\) to authenticated/i);
+});
+
 test('plan bootstrap uses the approved paid prices and refuses mismatched existing plans', () => {
   const sql = read('../supabase/migrations/20261217211000_dsk_seed_subscription_plans.sql');
   assert.match(sql, /\('start', 'START', 250000, 'AOA', 'monthly'/);
