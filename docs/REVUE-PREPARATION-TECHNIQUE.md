@@ -263,3 +263,19 @@ Les sept identifiants distants sont consignés dans la section 8.1. Aucun SQL n'
 Les contrôles statiques confirment RLS activé, les privilèges de tables et les droits EXECUTE des fonctions inspectées. Les tests dynamiques d'isolation entre deux artistes ne peuvent pas être certifiés à partir de la base actuelle, car les tables métier consultées ne contiennent aucune ligne et aucun compte de test dédié n'a été fourni.
 
 Avant production, il faudra créer deux comptes de test contrôlés et vérifier les refus/permissions pour anon, artiste A, artiste B, moderator, finance et admin, sans utiliser de comptes réels.
+
+
+## 12. Contrôle final de la matrice de privilèges
+
+Contrôles SQL complémentaires, toujours en lecture seule :
+
+- `authenticated` possède USAGE sur le schéma `private` et EXECUTE sur `private.has_role(text)`.
+- `anon` et `authenticated` ne peuvent pas exécuter l'ancienne fonction `public.has_role(text)`.
+- Le bucket `dsk-media` est confirmé privé (`public=false`), 50 Mio.
+- La table `subscription_plans` contient actuellement zéro plan.
+- Les 12 tables publiques inventoriées ont RLS activé.
+- Les fonctions métier de paiement `create_payment_request` et `confirm_payment_manual` sont exécutables par `authenticated`, mais pas par `anon`.
+- `apply_payment_event`, `dsk_activate_subscription` et les fonctions de nettoyage privilégiées ne sont pas exécutables par `anon` ou `authenticated`.
+- Aucun VIEW public ou privé n'a été détecté.
+
+Le contrôle n'a pas exécuté d'écritures, n'a pas créé d'utilisateur de test et ne démontre pas encore l'isolation entre deux comptes réels. Les tests d'isolation multi-utilisateur restent un prérequis avant production.
