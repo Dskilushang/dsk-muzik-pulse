@@ -49,6 +49,16 @@ test('role migration exposes only the authenticated facade and repairs trigger',
   assert.doesNotMatch(sql, /public\.has_role\(/i);
 });
 
+test('media upload registers the attempt before Storage and submits through the guarded RPC', () => {
+  const html = read('../divulgação.html');
+  const registerAt = html.indexOf("rpc('register_media_upload'");
+  const uploadAt = html.indexOf(".upload(audioPath");
+  const submitAt = html.indexOf("rpc('submit_media'");
+  assert.ok(registerAt >= 0 && uploadAt > registerAt && submitAt > uploadAt);
+  assert.match(html, /rpc\(['"]abandon_media_upload['"]/);
+  assert.doesNotMatch(html, /from\(['"]media_items['"]\)\s*\.insert\s*\(/);
+});
+
 test('login does not create artist profiles for staff or ordinary accounts', () => {
   const html = read('../login.html');
   assert.match(html, /user\.user_metadata\?\.account_type === 'artist'/);
