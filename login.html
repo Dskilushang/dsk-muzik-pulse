@@ -162,6 +162,23 @@
             localStorage.setItem('dsk_nome_artista', nom);
         }
 
+        async function destinationApresConnexion(user) {
+            const { data: roles, error: roleError } = await supabaseClient.rpc('dsk_current_roles');
+            if (roleError || !Array.isArray(roles)) {
+                throw roleError || new Error('Impossible de vérifier les rôles du compte.');
+            }
+            if (roles.includes('admin') || roles.includes('moderator')) return 'tableau-admin.html';
+            if (roles.includes('finance')) return 'finance.html';
+
+            const { data: artiste, error: artisteErreur } = await supabaseClient
+                .from('artist_profiles')
+                .select('id')
+                .eq('user_id', user.id)
+                .maybeSingle();
+            if (artisteErreur) throw artisteErreur;
+            return artiste ? 'minha-conta.html' : 'index.html';
+        }
+
         async function fazerLogin() {
             const email = document.getElementById('loginEmail').value.trim();
             const senha = document.getElementById('loginSenha').value;
@@ -180,8 +197,9 @@
 
             try {
                 await assurerProfils(data.user);
+                const destination = await destinationApresConnexion(data.user);
                 afficherMessage(msg, 'sucesso', 'Connexion réussie ! Redirection...');
-                window.location.href = 'minha-conta.html';
+                window.location.href = destination;
             } catch (profileError) {
                 afficherMessage(msg, 'erro', 'Compte connecté, mais profil non initialisé : ' + profileError.message);
             }
