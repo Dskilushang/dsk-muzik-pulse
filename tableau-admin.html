@@ -184,10 +184,18 @@
                 ? 'Publier ce profil artiste ?'
                 : 'Refuser ce profil artiste ?';
             if (!confirm(confirmation)) return;
-            const { error } = await supabaseClient
-                .from('artist_profiles')
-                .update({ publication_status: status })
-                .eq('id', id);
+            const reason = status === 'rejected'
+                ? prompt('Motif obligatoire du refus :')
+                : null;
+            if (status === 'rejected' && !reason?.trim()) {
+                alert('Un motif est obligatoire pour refuser un profil.');
+                return;
+            }
+            const { error } = await supabaseClient.rpc('dsk_moderate_artist', {
+                p_id: id,
+                p_status: status,
+                p_reason: reason
+            });
             if (error) {
                 alert('Modification refusée : ' + error.message);
                 return;
@@ -274,14 +282,18 @@
 
         async function changerStatutOeuvre(id, status) {
             if (!confirm(status === 'approved' ? 'Approuver et publier cette œuvre ?' : 'Rejeter cette œuvre ?')) return;
-            const changements = {
-                publication_status: status,
-                published_at: status === 'approved' ? new Date().toISOString() : null
-            };
-            const { error } = await supabaseClient
-                .from('media_items')
-                .update(changements)
-                .eq('id', id);
+            const reason = status === 'rejected'
+                ? prompt('Motif obligatoire du rejet :')
+                : null;
+            if (status === 'rejected' && !reason?.trim()) {
+                alert('Un motif est obligatoire pour rejeter une œuvre.');
+                return;
+            }
+            const { error } = await supabaseClient.rpc('dsk_moderate_media', {
+                p_id: id,
+                p_status: status,
+                p_reason: reason
+            });
             if (error) {
                 alert('Modification refusée : ' + error.message);
                 return;
