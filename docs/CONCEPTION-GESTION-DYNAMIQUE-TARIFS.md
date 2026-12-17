@@ -108,9 +108,15 @@ Les politiques RLS restent restrictives. Aucun secret `service_role` ne doit êt
 7. Tester les scénarios : lecture publique des tarifs actifs, refus des écritures directes, modification réservée à l'admin, planification future, historique immuable, création de paiement, prix stable d'une transaction existante, formule désactivée, et START payant.
 8. Faire relire les différences et les résultats de tests avant toute fusion ou application en production.
 
-## Décisions à confirmer avant l'implémentation
+## Décisions métier
 
-- **Renouvellement :** un abonné conserve-t-il son ancien tarif tant qu'il ne change pas de formule, ou le nouveau tarif s'applique-t-il à son prochain renouvellement après préavis ?
+### Renouvellement — validé
+
+Option B retenue : le nouveau tarif s'applique au prochain renouvellement après notification préalable. Une période déjà payée conserve son prix. L'abonné peut résilier avant le renouvellement et garde l'accès jusqu'à l'échéance payée. La notification, le tarif annoncé et la date d'effet doivent être historisés.
+
+## Décisions restant à confirmer avant l'implémentation
+
+- **Renouvellement — décision validée (option B) :** le nouveau tarif s'applique au prochain renouvellement, après notification préalable. Le prix d'une période déjà payée reste inchangé. L'abonné peut résilier avant le renouvellement et conserve l'accès jusqu'à la fin de la période payée. Le système doit historiser l'ancien prix, le nouveau prix, la date et le canal de notification, ainsi que la date d'effet.
 - **Date d'effet :** les nouveaux prix s'appliquent-ils immédiatement par défaut, avec possibilité de programmer une date future ?
 - **START :** confirmer qu'il s'agit bien d'un abonnement payant à 2 500 Kz/mois et non d'une formule gratuite avec options payantes.
 
