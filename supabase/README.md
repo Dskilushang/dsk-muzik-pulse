@@ -34,9 +34,15 @@ et `202612060002_storage_bucket.sql` ne figuraient pas dans cet historique
 distant lors du contrôle. Leur état d'application doit être réconcilié avant
 toute synchronisation CLI distante. Ne pas lancer `supabase db push` en production.
 
-La migration `20261217210000_dsk_role_facade_and_artist_trigger.sql` est une
-proposition nouvelle, enregistrée dans cette branche Git uniquement. Elle n'a
-pas été exécutée sur Supabase.
+Les migrations suivantes sont des propositions nouvelles, enregistrées
+dans cette branche Git uniquement. Aucune n'a été exécutée sur Supabase :
+
+- `20261217210000_dsk_role_facade_and_artist_trigger.sql` : façade de rôles,
+  trigger artiste et fonctions privilégiées utilisant `private.has_role`.
+- `20261217211000_dsk_seed_subscription_plans.sql` : provisionnement contrôlé
+  des trois plans payants.
+- `20261217212000_dsk_moderation_queue.sql` : file de modération limitée à
+  admin/moderator, sans élargir la lecture générale des profils artistes.
 
 
 ## Téléversement des médias
