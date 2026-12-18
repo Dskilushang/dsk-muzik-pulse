@@ -1,0 +1,88 @@
+name: Phase 1 — local validation
+
+on:
+  push:
+    branches:
+      - fix/phase1-payment-and-access
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+
+      - name: Run offline contract and seed safety tests
+        run: node --test tests/phase1-contracts.test.mjs tests/seed.test.mjs
+
+      - name: Start disposable local Supabase
+        run: |
+          set +e
+          docker info 2>&1 | tee supabase-start.log
+          supabase --version 2>&1 | tee -a supabase-start.log
+          supabase start --debug 2>&1 | tee -a supabase-start.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Upload Supabase startup diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-start-diagnostics
+          path: supabase-start.log
+          if-no-files-found: ignore
+
+      - name: Post local Supabase startup diagnostics to the PR
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const log = fs.existsSync('supabase-start.log')
+              ? fs.readFileSync('supabase-start.log', 'utf8').slice(-12000)
+              : 'Le fichier de diagnostic Supabase est absent.';
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: '### Diagnostic de démarrage Supabase local\n\n\x60\x60\x60text\n' + log + '\n\x60\x60\x60'
+            });
+
+      - name: Apply every migration to the disposable local database
+        run: supabase db reset
+
+      - name: Assert local schema, RLS and role privileges
+        run: |
+          docker exec -i supabase_db_dsk-muzik-pulse-local psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/sql/phase1-smoke.sql
+
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check payment Edge Function
+        run: deno check supabase/functions/create-payment-request/index.ts
+
+      - name: Stop disposable local Supabase
+        if: always()
+        run: supabase stop --no-backup || true

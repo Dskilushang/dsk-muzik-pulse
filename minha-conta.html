@@ -321,16 +321,17 @@
                 alert('Vérifiez le lien audio et remplissez tous les champs obligatoires.');
                 return;
             }
+            if (artiste.toLowerCase() !== String(currentArtist.artist_name || '').trim().toLowerCase()) {
+                alert('Le nom de l’artiste doit correspondre au nom enregistré dans votre profil.');
+                return;
+            }
 
-            const { error } = await supabaseClient.from('media_items').insert({
-                artist_id: currentArtist.id,
-                submitted_by: currentUser.id,
-                title: titre,
-                media_type: 'audio',
-                genre,
-                audio_url: audioUrl,
-                cover_url: coverUrl || null,
-                publication_status: 'pending'
+            const { error } = await supabaseClient.rpc('submit_media', {
+                p_attempt: null,
+                p_title: titre,
+                p_genre: genre,
+                p_audio_url: audioUrl,
+                p_cover_url: coverUrl || null
             });
 
             if (error) {

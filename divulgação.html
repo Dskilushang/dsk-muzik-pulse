@@ -113,6 +113,20 @@
             }
         }
 
+        async function envoyerFichiersOrphelins(paths) {
+            if (!paths.length) return;
+            const { error } = await supabaseClient.storage.from('dsk-media').remove(paths);
+            if (error) console.warn('[DSK] Nettoyage Storage différé :', error.message);
+        }
+
+        async function abandonnerTentative(attemptId, paths) {
+            const { error } = await supabaseClient.rpc('abandon_media_upload', {
+                p_attempt: attemptId
+            });
+            if (error) console.warn('[DSK] Impossible de marquer la tentative abandonnée :', error.message);
+            await envoyerFichiersOrphelins(paths);
+        }
+
         async function enviarMusica(e) {
             e.preventDefault();
             const form = document.getElementById('formDivulgacao');
@@ -130,17 +144,27 @@
                 alert('Choisissez un fichier audio valide de 50 Mo maximum.');
                 return;
             }
-            const audioTypes = ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/aac'];
-            if (audioFile.type && !audioTypes.includes(audioFile.type)) {
+            const extensionAudio = (audioFile.name.split('.').pop() || '').toLowerCase();
+            const extensionsAudio = ['mp3', 'wav', 'm4a', 'aac'];
+            const typesAudio = ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/aac'];
+            if (!extensionsAudio.includes(extensionAudio) || (audioFile.type && !typesAudio.includes(audioFile.type))) {
                 alert('Format audio non pris en charge. Utilisez MP3, WAV ou M4A.');
                 return;
             }
-            if (coverFile && coverFile.size > 5 * 1024 * 1024) {
-                alert('La couverture ne doit pas dépasser 5 Mo.');
-                return;
+            let extensionCover = null;
+            if (coverFile) {
+                extensionCover = (coverFile.name.split('.').pop() || '').toLowerCase();
+                const extensionsCover = ['jpg', 'jpeg', 'png', 'webp'];
+                const typesCover = ['image/jpeg', 'image/png', 'image/webp'];
+                if (coverFile.size > 5 * 1024 * 1024 ||
+                    !extensionsCover.includes(extensionCover) ||
+                    (coverFile.type && !typesCover.includes(coverFile.type))) {
+                    alert('La couverture doit être JPG, PNG ou WEBP et ne pas dépasser 5 Mo.');
+                    return;
+                }
             }
-            if (!titre || !genre) {
-                alert('Remplissez le titre et le genre musical.');
+            if (!titre || titre.length > 160 || !genre) {
+                alert('Saisissez un titre de 160 caractères maximum et sélectionnez un genre.');
                 return;
             }
 
@@ -153,60 +177,91 @@
             const user = sessionData.session.user;
             const { data: artiste, error: artisteErreur } = await supabaseClient
                 .from('artist_profiles')
-                .select('id, artist_name')
+                .select('id')
                 .eq('user_id', user.id)
                 .maybeSingle();
 
             if (artisteErreur || !artiste) {
-                alert('Votre profil artiste est introuvable. Connectez-vous à nouveau ou contactez l’administration.');
+                alert('Votre profil artiste est introuvable. Complétez votre inscription artiste ou contactez l’administration.');
+                return;
+            }
+            if (!window.crypto || typeof window.crypto.randomUUID !== 'function') {
+                alert('Ce navigateur ne permet pas de générer un identifiant de téléversement sécurisé.');
                 return;
             }
 
+            const attemptId = window.crypto.randomUUID();
+            const audioPath = user.id + '/' + attemptId + '.' + extensionAudio;
+            const coverPath = coverFile
+                ? user.id + '/' + window.crypto.randomUUID() + '.' + extensionCover
+                : null;
+            const cleanupPaths = [audioPath, coverPath].filter(Boolean);
+            let attemptRegistered = false;
+            let committed = false;
+
             button.disabled = true;
-            button.textContent = 'Téléversement en cours...';
-            const extensionAudio = (audioFile.name.split('.').pop() || 'mp3').toLowerCase();
-            const audioPath = user.id + '/' + crypto.randomUUID() + '.' + extensionAudio;
-            let coverPath = null;
+            button.textContent = 'Préparation du téléversement...';
 
             try {
+                const { data: registeredId, error: registerError } = await supabaseClient.rpc('register_media_upload', {
+                    p_id: attemptId,
+                    p_audio_path: audioPath,
+                    p_cover_path: coverPath
+                });
+                if (registerError) throw registerError;
+                if (registeredId !== attemptId) throw new Error('Identifiant de tentative incohérent.');
+                attemptRegistered = true;
+
+                button.textContent = 'Téléversement audio...';
                 const { error: audioError } = await supabaseClient.storage
                     .from('dsk-media')
-                    .upload(audioPath, audioFile, { upsert: false, contentType: audioFile.type || 'application/octet-stream' });
+                    .upload(audioPath, audioFile, {
+                        upsert: false,
+                        contentType: audioFile.type || 'application/octet-stream'
+                    });
                 if (audioError) throw audioError;
 
-                const audioUrl = null;
-                let coverUrl = null;
-
-                if (coverFile) {
-                    const extensionCover = (coverFile.name.split('.').pop() || 'jpg').toLowerCase();
-                    coverPath = user.id + '/' + crypto.randomUUID() + '.' + extensionCover;
+                if (coverFile && coverPath) {
+                    button.textContent = 'Téléversement de la couverture...';
                     const { error: coverError } = await supabaseClient.storage
                         .from('dsk-media')
-                        .upload(coverPath, coverFile, { upsert: false, contentType: coverFile.type || 'image/jpeg' });
+                        .upload(coverPath, coverFile, {
+                            upsert: false,
+                            contentType: coverFile.type || 'image/jpeg'
+                        });
                     if (coverError) throw coverError;
-                    coverUrl = null;
                 }
 
-                const { error: insertError } = await supabaseClient.from('media_items').insert({
-                    artist_id: artiste.id,
-                    submitted_by: user.id,
-                    title: titre,
-                    media_type: 'audio',
-                    genre: genre,
-                    storage_bucket: 'dsk-media',
-                    storage_path: audioPath,
-                    cover_path: coverPath,
-                    audio_url: audioUrl,
-                    cover_url: coverUrl,
-                    publication_status: 'pending'
+                button.textContent = 'Enregistrement de l’œuvre...';
+                const { data: mediaId, error: submitError } = await supabaseClient.rpc('submit_media', {
+                    p_attempt: attemptId,
+                    p_title: titre,
+                    p_genre: genre
                 });
-                if (insertError) throw insertError;
+
+                if (submitError) {
+                    // Un délai réseau peut masquer une validation déjà commitée côté serveur.
+                    const { data: existingMedia, error: lookupError } = await supabaseClient
+                        .from('media_items')
+                        .select('id')
+                        .eq('id', attemptId)
+                        .eq('submitted_by', user.id)
+                        .maybeSingle();
+                    if (lookupError || !existingMedia) throw submitError;
+                    committed = true;
+                } else {
+                    if (mediaId !== attemptId) throw new Error('Référence de publication incohérente.');
+                    committed = true;
+                }
 
                 alert('Votre œuvre a été téléversée dans Supabase Storage et envoyée à la modération.');
                 window.location.href = 'minha-conta.html';
             } catch (error) {
                 console.error('[DSK] Erreur de publication :', error);
-                alert('Échec du téléversement : ' + error.message);
+                if (attemptRegistered && !committed) {
+                    await abandonnerTentative(attemptId, cleanupPaths);
+                }
+                alert('Échec du téléversement : ' + (error.message || 'Erreur inconnue'));
                 button.disabled = false;
                 button.textContent = 'Envoyer la Musique';
             }

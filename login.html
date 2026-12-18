@@ -115,38 +115,68 @@
         async function assurerProfils(user, nomSaisi) {
             const nom = nomSaisi || user.user_metadata?.display_name || user.email.split('@')[0];
 
-            const { error: profilErreur } = await supabaseClient
+            // La connexion ne doit jamais transformer un compte staff ou ordinaire en artiste.
+            const { data: profilExistant, error: lectureProfilErreur } = await supabaseClient
                 .from('user_profiles')
-                .upsert({
-                    user_id: user.id,
-                    display_name: nom,
-                    email: user.email,
-                    preferred_language: 'fr'
-                }, { onConflict: 'user_id' });
+                .select('user_id')
+                .eq('user_id', user.id)
+                .maybeSingle();
 
-            if (profilErreur) throw profilErreur;
+            if (lectureProfilErreur) throw lectureProfilErreur;
 
-            const { data: artiste, error: lectureErreur } = await supabaseClient
+            if (!profilExistant) {
+                const { error: creationProfilErreur } = await supabaseClient
+                    .from('user_profiles')
+                    .insert({
+                        user_id: user.id,
+                        display_name: nom,
+                        email: user.email,
+                        preferred_language: 'fr'
+                    });
+                if (creationProfilErreur) throw creationProfilErreur;
+            }
+
+            // Seuls les comptes issus du formulaire d'inscription artiste reçoivent un profil artiste.
+            if (user.user_metadata?.account_type === 'artist') {
+                const { data: artiste, error: lectureArtisteErreur } = await supabaseClient
+                    .from('artist_profiles')
+                    .select('id')
+                    .eq('user_id', user.id)
+                    .maybeSingle();
+
+                if (lectureArtisteErreur) throw lectureArtisteErreur;
+
+                if (!artiste) {
+                    const { error: creationArtisteErreur } = await supabaseClient
+                        .from('artist_profiles')
+                        .insert({
+                            user_id: user.id,
+                            artist_name: nom,
+                            slug: slugArtiste(nom, user.id),
+                            publication_status: 'pending'
+                        });
+                    if (creationArtisteErreur) throw creationArtisteErreur;
+                }
+            }
+
+            localStorage.setItem('dsk_nome_artista', nom);
+        }
+
+        async function destinationApresConnexion(user) {
+            const { data: roles, error: roleError } = await supabaseClient.rpc('dsk_current_roles');
+            if (roleError || !Array.isArray(roles)) {
+                throw roleError || new Error('Impossible de vérifier les rôles du compte.');
+            }
+            if (roles.includes('admin') || roles.includes('moderator')) return 'tableau-admin.html';
+            if (roles.includes('finance')) return 'finance.html';
+
+            const { data: artiste, error: artisteErreur } = await supabaseClient
                 .from('artist_profiles')
                 .select('id')
                 .eq('user_id', user.id)
                 .maybeSingle();
-
-            if (lectureErreur) throw lectureErreur;
-
-            if (!artiste) {
-                const { error: creationErreur } = await supabaseClient
-                    .from('artist_profiles')
-                    .insert({
-                        user_id: user.id,
-                        artist_name: nom,
-                        slug: slugArtiste(nom, user.id),
-                        publication_status: 'pending'
-                    });
-                if (creationErreur) throw creationErreur;
-            }
-
-            localStorage.setItem('dsk_nome_artista', nom);
+            if (artisteErreur) throw artisteErreur;
+            return artiste ? 'minha-conta.html' : 'index.html';
         }
 
         async function fazerLogin() {
@@ -167,8 +197,9 @@
 
             try {
                 await assurerProfils(data.user);
+                const destination = await destinationApresConnexion(data.user);
                 afficherMessage(msg, 'sucesso', 'Connexion réussie ! Redirection...');
-                window.location.href = 'minha-conta.html';
+                window.location.href = destination;
             } catch (profileError) {
                 afficherMessage(msg, 'erro', 'Compte connecté, mais profil non initialisé : ' + profileError.message);
             }
@@ -192,7 +223,7 @@
             const { data, error } = await supabaseClient.auth.signUp({
                 email,
                 password: senha,
-                options: { data: { display_name: nome } }
+                options: { data: { display_name: nome, account_type: 'artist' } }
             });
 
             if (error) {
