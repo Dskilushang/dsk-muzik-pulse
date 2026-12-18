@@ -169,8 +169,8 @@ test('all seven remotely applied migration sources are present under their exact
 
 test('homepage displays the approved paid prices for all artist plans', () => {
   const html = read('../index.html');
-  assert.match(html, /2\\.500 <span>Kz\\/mois<\\/span>/);
-  assert.match(html, /15\\.000 <span>Kz\\/mois<\\/span>/);
-  assert.match(html, /25\\.000 <span>Kz\\/mois<\\/span>/);
-  assert.doesNotMatch(html, /<div class="preco">Gratuit<\\/div>/);
+  assert.ok(html.includes('2.500 <span>Kz/mois</span>'));
+  assert.ok(html.includes('15.000 <span>Kz/mois</span>'));
+  assert.ok(html.includes('25.000 <span>Kz/mois</span>'));
+  assert.ok(!html.includes('<div class="preco">Gratuit</div>'));
 });
