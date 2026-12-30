@@ -3,6 +3,7 @@ name: Phase 1 — local validation
 on:
   push:
     branches:
+      - main
       - fix/phase1-payment-and-access
   pull_request:
     branches:
@@ -82,6 +83,9 @@ jobs:
 
       - name: Type-check payment Edge Function
         run: deno check supabase/functions/create-payment-request/index.ts
+
+      - name: Type-check catalog Edge Function
+        run: deno check supabase/functions/catalog-media/index.ts
 
       - name: Stop disposable local Supabase
         if: always()
