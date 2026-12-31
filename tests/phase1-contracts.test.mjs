@@ -50,7 +50,7 @@ test('RLS event trigger is restored and no longer swallows failures', () => {
 });
 
 test('role migration exposes only the authenticated facade and repairs trigger', () => {
-  const sql = read('../supabase/migrations/20261217210000_dsk_role_facade_and_artist_trigger.sql');
+  const sql = read('../supabase/migrations/20261230223044_restore_browser_role_rpc_and_artist_trigger_guard.sql');
   assert.match(sql, /create or replace function public\.dsk_current_roles\(\)/i);
   assert.match(sql, /security definer/i);
   assert.match(sql, /revoke all on function public\.dsk_current_roles\(\) from public, anon/i);
@@ -121,7 +121,7 @@ test('staff login routes admin, moderator, finance and ordinary accounts separat
 });
 
 test('moderation and finance SECURITY DEFINER functions use the private role helper', () => {
-  const sql = read('../supabase/migrations/20261217210000_dsk_role_facade_and_artist_trigger.sql');
+  const sql = read('../supabase/migrations/20261230223044_restore_browser_role_rpc_and_artist_trigger_guard.sql');
   assert.match(sql, /as \$dsk_rls\$/);
   assert.match(sql, /do \$dsk_event\$/);
   assert.match(sql, /dsk_moderate_artist[\s\S]*?private\.has_role\('admin'\)/);
@@ -130,14 +130,14 @@ test('moderation and finance SECURITY DEFINER functions use the private role hel
 });
 
 test('moderation queue is limited to admin and moderator', () => {
-  const sql = read('../supabase/migrations/20261217212000_dsk_moderation_queue.sql');
+  const sql = read('../supabase/migrations/20261230222122_dsk_moderation_queue_and_indexes.sql');
   assert.match(sql, /private\.has_role\('admin'\) or private\.has_role\('moderator'\)/);
   assert.match(sql, /revoke all on function public\.dsk_moderation_queue\(\) from public, anon/i);
   assert.match(sql, /grant execute on function public\.dsk_moderation_queue\(\) to authenticated/i);
 });
 
 test('plan bootstrap uses the approved paid prices and refuses mismatched existing plans', () => {
-  const sql = read('../supabase/migrations/20261217211000_dsk_seed_subscription_plans.sql');
+  const sql = read('../supabase/migrations/20261230222102_seed_subscription_plans.sql');
   assert.match(sql, /\('start', 'START', 250000, 'AOA', 'monthly'/);
   assert.match(sql, /\('viral', 'VIRAL', 1500000, 'AOA', 'monthly'/);
   assert.match(sql, /\('lenda', 'LENDA', 2500000, 'AOA', 'monthly'/);
