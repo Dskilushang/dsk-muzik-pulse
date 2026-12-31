@@ -121,12 +121,13 @@ test('staff login routes admin, moderator, finance and ordinary accounts separat
 });
 
 test('moderation and finance SECURITY DEFINER functions use the private role helper', () => {
-  const sql = read('../supabase/migrations/20261230223044_restore_browser_role_rpc_and_artist_trigger_guard.sql');
-  assert.match(sql, /as \$dsk_rls\$/);
-  assert.match(sql, /do \$dsk_event\$/);
+  const sql = read('../supabase/migrations/20261231032338_harden_staff_role_rpc_helpers.sql');
+  assert.match(sql, /security definer/);
+  assert.match(sql, /set search_path = ''/);
   assert.match(sql, /dsk_moderate_artist[\s\S]*?private\.has_role\('admin'\)/);
   assert.match(sql, /dsk_moderate_media[\s\S]*?private\.has_role\('moderator'\)/);
   assert.match(sql, /confirm_payment_manual[\s\S]*?private\.has_role\('finance'\)/);
+  assert.doesNotMatch(sql, /public\.has_role\(/);
 });
 
 test('moderation queue is limited to admin and moderator', () => {
