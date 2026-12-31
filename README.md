@@ -5,15 +5,15 @@ Plateforme de découverte, de promotion et de valorisation musicale.
 ## Infrastructure officielle
 
 - Dépôt : `Dskilushang/dsk-muzik-pulse`
-- Branche de travail : `main`
-- Base officielle cible : Supabase PostgreSQL
+- Branche principale : `main`
+- Base distante : Supabase PostgreSQL 17, projet `kzjaonblcijfynimauti`, région `eu-central-1`
 - Authentification : Supabase Auth
-- Fichiers audio et images : Supabase Storage (bucket privé `dsk-media`)
-- Autorisations : Row Level Security (RLS)
+- Médias : Supabase Storage, bucket privé `dsk-media`
+- Autorisations : privilèges PostgreSQL et Row Level Security (RLS)
 
-Firebase Authentication et Cloud Firestore ont été retirés des pages applicatives migrées. Ne pas réintroduire Firebase comme base parallèle.
+Firebase Authentication et Cloud Firestore ne doivent pas être réintroduits comme bases parallèles.
 
-## Pages migrées vers Supabase
+## Pages applicatives migrées
 
 - `login.html` : inscription et connexion Supabase Auth
 - `minha-conta.html` : profil artiste et œuvres personnelles
@@ -21,64 +21,40 @@ Firebase Authentication et Cloud Firestore ont été retirés des pages applicat
 - `artistas.html` : profils et discographies publiques
 - `espace-admin.html` : authentification et contrôle du rôle administrateur
 - `tableau-admin.html` : modération des profils et des œuvres
-- `pagamento.html` : enregistrement de demandes de paiement en attente
-- `divulgação.html` : téléversement audio/couverture dans Supabase Storage
+- `pagamento.html` : demandes de paiement en attente
+- `divulgação.html` : téléversement audio et couverture dans Supabase Storage
 
-## Installation des migrations
+## État de la base distante — 31 décembre 2026
 
-Les migrations sont dans `supabase/migrations/` et doivent être appliquées dans l'ordre :
+Le projet Supabase est actif. Son registre contient 15 migrations opérationnelles appliquées. Les 12 tables publiques ont RLS activé. Le bucket `dsk-media` existe et reste privé.
 
-1. `202612060001_initial_schema.sql`
-2. `202612060002_storage_bucket.sql`
+Les fichiers `supabase/migrations/202612060001_initial_schema.sql` et `202612060002_storage_bucket.sql` sont des fichiers de bootstrap historiques utilisés pour la reconstruction locale. Ils ne figurent pas dans le registre distant et ne doivent pas être rejoués sur la production.
 
-Le schéma n'est pas considéré comme installé tant que les migrations n'ont pas été exécutées avec succès dans le projet Supabase.
+Consulter [la documentation technique Supabase](supabase/README.md) pour le détail de la réconciliation, des contrôles et des limites encore ouvertes.
 
-### Avec Supabase CLI
+## Règles de déploiement
 
-Depuis un environnement disposant du dépôt et de Supabase CLI :
+- Ne pas lancer `supabase db push` sur la production sans revue explicite de la cible et du plan.
+- Ne pas utiliser `supabase migration repair` pour faire correspondre artificiellement l'historique.
+- Ne jamais rejouer les deux fichiers de bootstrap sur la production.
+- Ne jamais exposer la clé `service_role`, les secrets Edge Functions, un token CLI ou le mot de passe PostgreSQL.
+- La clé publishable peut être utilisée dans le navigateur ; elle n'est pas un secret.
 
-```bash
-supabase login
-supabase link --project-ref kzjaonblcijfynimauti
-supabase db push --dry-run
-```
+## Paiements et rôles
 
-Vérifier le plan proposé, puis appliquer :
+Les demandes de paiement restent en attente jusqu'à une confirmation de confiance. Aucun paiement réel ne doit être utilisé pour les tests. Les confirmations sensibles sont réservées aux fonctions serveur ou aux rôles autorisés.
 
-```bash
-supabase db push
-```
+La table `user_roles` ne doit pas être modifiable depuis le navigateur. Le premier compte administrateur doit d'abord être créé et vérifié via l'application, puis recevoir son rôle par une opération de confiance. Ne jamais attribuer le rôle admin depuis le frontend.
 
-Ne jamais partager le mot de passe PostgreSQL, un token d'accès CLI ou une clé `service_role`.
+## Validation et limites
 
-### Premier compte administrateur
+Le workflow GitHub Actions `Phase 1 — local validation` a terminé avec succès sur le commit de validation de `main` : tests Node, démarrage Supabase local, replay des migrations de test, assertions SQL et vérification Deno des deux Edge Functions.
 
-1. Créer d'abord le compte administrateur via `login.html`.
-2. Dans Supabase SQL Editor, exécuter la commande ci-dessous en remplaçant l'adresse par celle du compte à autoriser :
+Ce succès CI ne constitue pas une validation complète de production. Restent notamment à réaliser :
+- les tests navigateur de bout en bout ;
+- les tests d'isolation RLS avec au moins deux comptes Auth distincts ;
+- les tests réels du parcours d'upload et de modération avec des médias de test ;
+- l'intégration et la validation d'un webhook fournisseur de paiement ;
+- le test du nettoyage des objets Storage orphelins.
 
-```sql
-insert into public.user_roles (user_id, role)
-select id, 'admin'
-from auth.users
-where email = 'VOTRE-EMAIL-ADMIN'
-on conflict (user_id, role) do nothing;
-```
-
-Cette attribution est volontairement réservée à une opération de confiance. Ne jamais donner le rôle admin depuis le navigateur.
-
-## Limites et points non terminés
-
-- La migration des anciens comptes et données Firebase n'est pas exécutée. Il faut sauvegarder/exporter les anciennes données avant toute suppression de l'ancien projet.
-- Les migrations SQL sont versionnées mais leur application sur le projet Supabase distant doit encore être confirmée.
-- Le bucket Storage privé nécessite l'application de la deuxième migration avant les téléversements.
-- Les demandes de paiement sont enregistrées comme `pending`. Elles ne déclenchent pas automatiquement un abonnement et ne doivent être confirmées qu'après vérification réelle du paiement. Le flux sécurisé de validation financière reste à construire.
-- Les pourboires, les commissions, la fiscalité et les reversements ne sont pas encore un système transactionnel opérationnel.
-- Aucun test navigateur de bout en bout ni test de production n'a encore été exécuté.
-
-## Sécurité
-
-- La clé publishable peut être exposée dans le navigateur ; elle n'est pas un secret.
-- Ne jamais exposer `service_role`, secrets API ou mot de passe PostgreSQL.
-- Les tables et le stockage s'appuient sur RLS.
-- Les confirmations de paiement et actions sensibles doivent être réalisées côté serveur ou par fonctions de confiance.
-- Le stockage des médias est privé ; les pages créent des URL signées pour les œuvres autorisées.
+Aucun paiement réel ne doit être effectué pendant la validation.
