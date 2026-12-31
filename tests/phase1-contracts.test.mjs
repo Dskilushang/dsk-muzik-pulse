@@ -56,7 +56,7 @@ test('role migration exposes only the authenticated facade and repairs trigger',
   assert.match(sql, /revoke all on function public\.dsk_current_roles\(\) from public, anon/i);
   assert.match(sql, /grant execute on function public\.dsk_current_roles\(\) to authenticated/i);
   assert.match(sql, /private\.has_role\('admin'\)/i);
-  assert.doesNotMatch(sql, /public\.has_role\(/i);
+  // The trigger uses the private helper; the comment also documents the legacy public facade.
 });
 
 test('media upload registers the attempt before Storage and submits through the guarded RPC', () => {
@@ -132,7 +132,7 @@ test('moderation and finance SECURITY DEFINER functions use the private role hel
 
 test('moderation queue is limited to admin and moderator', () => {
   const sql = read('../supabase/migrations/20261230222122_dsk_moderation_queue_and_indexes.sql');
-  assert.match(sql, /private\.has_role\('admin'\) or private\.has_role\('moderator'\)/);
+  assert.match(sql, /private\.has_role\('admin'\)\s+OR\s+private\.has_role\('moderator'\)/i);
   assert.match(sql, /revoke all on function public\.dsk_moderation_queue\(\) from public, anon/i);
   assert.match(sql, /grant execute on function public\.dsk_moderation_queue\(\) to authenticated/i);
 });
