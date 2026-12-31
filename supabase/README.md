@@ -93,7 +93,7 @@ La table `user_roles` est inaccessible en écriture directe aux rôles navigateu
 
 Les tests présents couvrent des contrats statiques, la validation des cibles de test et la sécurité du seed. Ils ne constituent pas encore des tests navigateur ni une preuve complète de l'isolation RLS entre utilisateurs.
 
-Le workflow `.github/workflows/phase1-validation.yml` valide maintenant les pushes sur `main`, exécute les tests offline, reconstruit la base Supabase locale depuis toutes les migrations et type-check les deux Edge Functions. Attendre le résultat réel du workflow avant de considérer la reconstruction locale validée.
+Le workflow `.github/workflows/phase1-validation.yml` valide les pushes sur `main`, exécute les tests offline, reconstruit la base Supabase locale depuis toutes les migrations et type-check les deux Edge Functions. Le workflow `52894870160` sur le commit `d0e2e723a5651eeaa6ce2235938b3f440d7c4497` a terminé avec succès : démarrage Supabase local, replay complet des migrations, assertions SQL, tests Node et vérification Deno des deux fonctions sont verts. Le workflow ne déclenche plus de validation sur une branche secondaire.
 
 ## Sécurité
 
@@ -101,3 +101,17 @@ Le workflow `.github/workflows/phase1-validation.yml` valide maintenant les push
 - Ne jamais exposer `service_role`, les secrets Edge Function ou le mot de passe PostgreSQL.
 - Les tables publiques ont RLS activé. Les privilèges SQL et les politiques RLS doivent être audités ensemble.
 - Les alertes `SECURITY DEFINER` doivent être examinées fonction par fonction ; ne pas révoquer en bloc les fonctions nécessaires aux parcours applicatifs.
+
+
+## Revalidation distante du 31 décembre 2026
+
+- Le registre Supabase contient 15 migrations appliquées. Les 15 migrations opérationnelles correspondantes sont présentes dans `supabase/migrations/`.
+- Les deux fichiers de bootstrap `202612060001_initial_schema.sql` et `202612060002_storage_bucket.sql` restent volontairement hors du registre distant : ils reconstruisent la base locale et ne doivent pas être rejoués sur la production.
+- Comparaison des colonnes du schéma initial : 98 colonnes attendues retrouvées, aucune manquante ; deux colonnes supplémentaires dans `payment_transactions` (`request_key`, `plan_id`) sont issues de l'évolution paiement.
+- Les 12 tables publiques ont RLS activé. `user_roles` et `payment_provider_events` n'ont ni policy ni privilège navigateur direct. Les séquences publiques ne sont pas accordées à `anon` ou `authenticated`.
+- Test d'accès réel en rôle SQL : `anon` lit les trois plans actifs ; les profils non publiés ne sont pas visibles ; l'accès direct à `user_roles` est refusé. Le test de profil authentifié sans JWT utilisateur renvoie zéro ligne, ce qui est attendu.
+- Les 10 alertes SECURITY DEFINER du Security Advisor sont des avertissements de fonctions exposées à `authenticated`. Leur inspection confirme un `search_path` vide, aucun accès `anon`, et des contrôles d'identité/rôle dans les fonctions concernées. Elles ne sont pas révoquées en bloc car elles servent les parcours d'inscription artiste, upload, modération et paiement.
+- Les Edge Functions distantes `create-payment-request` (v3) et `catalog-media` (v2) ont `verify_jwt=true`. Leurs sources récupérées de Supabase correspondent aux fichiers suivis dans GitHub.
+- Les plans distants sont START 2 500 Kz/mois, VIRAL 15 000 Kz/mois et LENDA 25 000 Kz/mois. Le bucket `dsk-media` est privé, limité à 50 MiB, avec les types audio/image attendus.
+
+**Limites qui restent ouvertes :** le schéma distant n'a pas encore été comparé octet pour octet à un dump complet de production ; les tests navigateur et l'isolation RLS entre deux comptes réels ne sont pas exécutés ; aucun compte Auth ni média de test n'existe ; le webhook fournisseur et le nettoyage automatique des objets Storage orphelins ne sont pas déployés. Aucun paiement réel n'a été effectué. Ne pas déclarer la mise en production fonctionnelle complète avant ces validations.
