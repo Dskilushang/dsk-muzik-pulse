@@ -9,7 +9,7 @@
 
 ## Réconciliation de l'historique — état contrôlé le 30 décembre 2026
 
-Après archivage des trois migrations historiques redondantes, le dépôt contient 15 fichiers SQL actifs dans `supabase/migrations/`. Le registre distant Supabase contient 13 versions.
+Après archivage des trois migrations historiques redondantes, le dépôt contient 16 fichiers SQL actifs dans `supabase/migrations/`. Le registre distant Supabase contient 14 versions.
 
 ### Versions enregistrées dans Supabase
 
@@ -33,6 +33,7 @@ Les six versions suivantes sont également enregistrées :
 - `20261230222313_harden_postgres_public_default_privileges.sql`
 - `20261230223001_fail_closed_public_rls_ddl_guard.sql`
 - `20261230223044_restore_browser_role_rpc_and_artist_trigger_guard.sql`
+- `20261231032338_harden_staff_role_rpc_helpers.sql`
 
 ### Fichiers actifs présents dans GitHub mais absents du registre distant
 
@@ -51,7 +52,7 @@ Les trois fichiers suivants ont été déplacés vers `supabase/archive/legacy-m
 
 Ils sont conservés pour audit historique et ne doivent pas être exécutés manuellement.
 
-**État réel de la réconciliation : partiel.** L'audit en lecture seule a retrouvé dans la base les 12 tables publiques, le bucket privé `dsk-media`, la protection DDL RLS, les trois plans payants, la façade de rôles et la fonction de file de modération. La reconstruction locale depuis les migrations actives a déjà réussi dans GitHub Actions avant l'archivage des trois fichiers redondants ; elle doit être relancée après cet archivage.
+**État réel de la réconciliation : partiel.** L'audit en lecture seule a retrouvé dans la base les 12 tables publiques, le bucket privé `dsk-media`, la protection DDL RLS, les trois plans payants, la façade de rôles et la fonction de file de modération. La reconstruction locale depuis les migrations actives a réussi avant l'archivage, mais les premiers commits d'archivage ont révélé des tests qui dépendaient des anciens chemins. Les tests ont été repointés vers les migrations actives. Le workflow final doit confirmer la reconstruction après ces changements.
 
 Ne pas lancer `supabase db push` vers la production et ne pas marquer arbitrairement les deux fichiers de bootstrap comme appliqués. Avant toute réparation d'historique, il faut établir que le schéma produit par les deux migrations de base correspond exactement à la base de production avant les migrations de durcissement. La migration initiale contient des créations de politiques qui peuvent échouer si elles sont rejouées sur un schéma déjà existant.
 
