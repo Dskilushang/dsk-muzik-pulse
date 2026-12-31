@@ -9,7 +9,7 @@
 
 ## Réconciliation de l'historique — état contrôlé le 30 décembre 2026
 
-Le dépôt contient 18 fichiers SQL dans `supabase/migrations/`. Le registre distant Supabase contient 13 versions.
+Après archivage des trois migrations historiques redondantes, le dépôt contient 15 fichiers SQL actifs dans `supabase/migrations/`. Le registre distant Supabase contient 13 versions.
 
 ### Versions enregistrées dans Supabase
 
@@ -34,17 +34,26 @@ Les six versions suivantes sont également enregistrées :
 - `20261230223001_fail_closed_public_rls_ddl_guard.sql`
 - `20261230223044_restore_browser_role_rpc_and_artist_trigger_guard.sql`
 
-### Fichiers présents dans GitHub mais absents du registre distant
+### Fichiers actifs présents dans GitHub mais absents du registre distant
 
 - `202612060001_initial_schema.sql`
 - `202612060002_storage_bucket.sql`
+
+Ces deux fichiers sont explicitement annotés dans leur contenu comme brouillons de schéma initial, non appliqués à un projet Supabase. Ils servent actuellement de base à la reconstruction locale, mais leur version n'apparaît pas dans l'historique de production. Le fait que les objets correspondants existent aujourd'hui dans la base ne prouve pas que ces fichiers exacts ont été exécutés.
+
+### Anciennes migrations retirées du chemin de replay
+
+Les trois fichiers suivants ont été déplacés vers `supabase/archive/legacy-migrations/` parce que leurs fonctions et données sont reprises par les migrations actives plus récentes :
+
 - `20261217210000_dsk_role_facade_and_artist_trigger.sql`
 - `20261217211000_dsk_seed_subscription_plans.sql`
 - `20261217212000_dsk_moderation_queue.sql`
 
-**Ce décalage est une divergence de l'historique des migrations, pas la preuve que tous les objets manquent en production.** L'audit en lecture seule a retrouvé dans la base les 12 tables publiques, le bucket privé `dsk-media`, la protection DDL RLS, les trois plans payants, la façade de rôles et la fonction de file de modération. Certaines de ces fonctions sont couvertes par les migrations correctives du 30 décembre, mais les versions historiques correspondantes ne sont pas toutes inscrites dans le registre distant.
+Ils sont conservés pour audit historique et ne doivent pas être exécutés manuellement.
 
-Ne pas rejouer ces cinq fichiers sur la production et ne pas les marquer arbitrairement comme appliqués. La réconciliation doit d'abord être validée sur une base locale jetable, puis comparée objet par objet à la base distante. La migration initiale contient des créations de politiques qui peuvent échouer si elles sont rejouées sur un schéma déjà existant.
+**État réel de la réconciliation : partiel.** L'audit en lecture seule a retrouvé dans la base les 12 tables publiques, le bucket privé `dsk-media`, la protection DDL RLS, les trois plans payants, la façade de rôles et la fonction de file de modération. La reconstruction locale depuis les migrations actives a déjà réussi dans GitHub Actions avant l'archivage des trois fichiers redondants ; elle doit être relancée après cet archivage.
+
+Ne pas lancer `supabase db push` vers la production et ne pas marquer arbitrairement les deux fichiers de bootstrap comme appliqués. Avant toute réparation d'historique, il faut établir que le schéma produit par les deux migrations de base correspond exactement à la base de production avant les migrations de durcissement. La migration initiale contient des créations de politiques qui peuvent échouer si elles sont rejouées sur un schéma déjà existant.
 
 ## Edge Functions
 
