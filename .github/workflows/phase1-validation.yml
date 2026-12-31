@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - fix/phase1-payment-and-access
   pull_request:
     branches:
       - main
