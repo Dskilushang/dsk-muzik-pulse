@@ -7,7 +7,7 @@
 - Ne pas relier la configuration locale au projet de production pour les essais.
 - Ne jamais lancer `supabase db push`, `supabase migration repair` ou un déploiement de fonctions sur la production sans revue explicite de la cible et du plan.
 
-## Réconciliation de l'historique — état contrôlé le 30 décembre 2026
+## Réconciliation de l'historique — état contrôlé le 31 décembre 2026
 
 Après archivage des trois migrations historiques redondantes, le dépôt contient 16 fichiers SQL actifs dans `supabase/migrations/`. Le registre distant Supabase contient 14 versions.
 
@@ -25,7 +25,7 @@ Les sept versions historiques restaurées sont :
 | `20261217023457` | `20261217023457_dsk_tips_policy_consolidation.sql` |
 | `20261217023500` | `20261217023500_dsk_fk_indexes.sql` |
 
-Les six versions suivantes sont également enregistrées :
+Les sept versions correctives suivantes sont également enregistrées :
 
 - `20261230222043_retire_legacy_start_free_rpc.sql`
 - `20261230222102_seed_subscription_plans.sql`
