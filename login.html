@@ -66,7 +66,23 @@
                 <input type="password" id="loginSenha" placeholder="••••••••">
             </div>
             <button type="button" class="btn btn-jaune" onclick="fazerLogin()">Se connecter</button>
+            <button type="button" class="voltar-link" style="background:none;border:0;width:100%;cursor:pointer;" onclick="solicitarRedefinicao()">Mot de passe oublié ?</button>
             <div id="msgLogin" class="mensagem"></div>
+        </div>
+
+        <div id="form-recuperacao" class="formulario">
+            <h3 style="margin-bottom:15px;">Créer un nouveau mot de passe</h3>
+            <p style="color:var(--gris-texte);font-size:13px;margin-bottom:18px;">Choisissez un mot de passe d'au moins 8 caractères.</p>
+            <div class="campo-grupo">
+                <label>Nouveau mot de passe</label>
+                <input type="password" id="nouveauMotDePasse" autocomplete="new-password" placeholder="8 caractères minimum">
+            </div>
+            <div class="campo-grupo">
+                <label>Confirmer le nouveau mot de passe</label>
+                <input type="password" id="confirmerMotDePasse" autocomplete="new-password" placeholder="Répétez le mot de passe">
+            </div>
+            <button type="button" class="btn btn-jaune" onclick="enregistrerNouveauMotDePasse()">Enregistrer le nouveau mot de passe</button>
+            <div id="msgRecuperation" class="mensagem"></div>
         </div>
 
         <div id="form-cadastro" class="formulario">
@@ -250,12 +266,76 @@
         function mudarTab(tipo) {
             document.querySelectorAll('.tab').forEach(function(tab) { tab.classList.remove('ativo'); });
             document.querySelectorAll('.formulario').forEach(function(form) { form.classList.remove('ativo'); });
+            document.querySelector('.tabs').style.display = 'flex';
             if (tipo === 'login') {
                 document.querySelectorAll('.tab')[0].classList.add('ativo');
                 document.getElementById('form-login').classList.add('ativo');
             } else {
                 document.querySelectorAll('.tab')[1].classList.add('ativo');
                 document.getElementById('form-cadastro').classList.add('ativo');
+            }
+        }
+
+        function afficherModeRecuperation() {
+            document.querySelectorAll('.formulario').forEach(function(form) { form.classList.remove('ativo'); });
+            document.querySelector('.tabs').style.display = 'none';
+            document.getElementById('form-recuperacao').classList.add('ativo');
+            const msg = document.getElementById('msgRecuperation');
+            msg.textContent = '';
+            msg.className = 'mensagem';
+        }
+
+        async function solicitarRedefinicao() {
+            const email = document.getElementById('loginEmail').value.trim();
+            const msg = document.getElementById('msgLogin');
+            if (!email) {
+                afficherMessage(msg, 'erro', 'Saisissez votre adresse e-mail avant de demander la réinitialisation.');
+                return;
+            }
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+                redirectTo: window.location.origin + '/login.html'
+            });
+            if (error) {
+                afficherMessage(msg, 'erro', 'Envoi impossible : ' + error.message);
+                return;
+            }
+            afficherMessage(msg, 'sucesso', 'Si cette adresse correspond à un compte, un e-mail de réinitialisation va être envoyé. Consultez votre boîte de réception.');
+        }
+
+        async function enregistrerNouveauMotDePasse() {
+            const password = document.getElementById('nouveauMotDePasse').value;
+            const confirmation = document.getElementById('confirmerMotDePasse').value;
+            const msg = document.getElementById('msgRecuperation');
+            if (password.length < 8) {
+                afficherMessage(msg, 'erro', 'Le mot de passe doit contenir au moins 8 caractères.');
+                return;
+            }
+            if (password !== confirmation) {
+                afficherMessage(msg, 'erro', 'Les deux mots de passe ne correspondent pas.');
+                return;
+            }
+            const { error } = await supabaseClient.auth.updateUser({ password: password });
+            if (error) {
+                afficherMessage(msg, 'erro', 'Mise à jour impossible : ' + error.message);
+                return;
+            }
+            afficherMessage(msg, 'sucesso', 'Mot de passe modifié. Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.');
+            await supabaseClient.auth.signOut({ scope: 'local' });
+            document.getElementById('loginEmail').value = (await supabaseClient.auth.getUser()).data.user?.email || document.getElementById('loginEmail').value;
+            document.getElementById('loginSenha').value = '';
+            window.history.replaceState({}, document.title, window.location.pathname);
+            window.setTimeout(function() { mudarTab('login'); }, 1200);
+        }
+
+        if (supabaseClient) {
+            supabaseClient.auth.onAuthStateChange(function(event, session) {
+                if (event === 'PASSWORD_RECOVERY' && session) {
+                    afficherModeRecuperation();
+                }
+            });
+            // Repli visuel si la page est rechargée alors que le lien de récupération est encore présent.
+            if (new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery') {
+                afficherModeRecuperation();
             }
         }
 
