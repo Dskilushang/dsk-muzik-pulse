@@ -402,6 +402,7 @@
                 }
                 alert('Votre œuvre a été téléversée dans Supabase Storage et envoyée à la modération.');
                 form.reset();
+                document.getElementById('nomeArtistaInput').value = currentArtist.artist_name || '';
                 document.getElementById('audioNome').textContent='Appuyez pour choisir votre musique';
                 document.getElementById('capaNome').textContent='Appuyez pour ajouter une couverture';
                 await chargerMusiques(); mudarAba('dashboard');
