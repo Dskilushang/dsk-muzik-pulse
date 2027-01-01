@@ -319,9 +319,11 @@
                 afficherMessage(msg, 'erro', 'Mise à jour impossible : ' + error.message);
                 return;
             }
+            const { data: userData } = await supabaseClient.auth.getUser();
+            const email = userData.user?.email || document.getElementById('loginEmail').value;
             afficherMessage(msg, 'sucesso', 'Mot de passe modifié. Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.');
             await supabaseClient.auth.signOut({ scope: 'local' });
-            document.getElementById('loginEmail').value = (await supabaseClient.auth.getUser()).data.user?.email || document.getElementById('loginEmail').value;
+            document.getElementById('loginEmail').value = email;
             document.getElementById('loginSenha').value = '';
             window.history.replaceState({}, document.title, window.location.pathname);
             window.setTimeout(function() { mudarTab('login'); }, 1200);
