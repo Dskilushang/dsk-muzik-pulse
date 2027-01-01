@@ -44,6 +44,12 @@
         .campo-grupo input, .campo-grupo select, .campo-grupo textarea { width: 100%; padding: 14px; background: var(--noir); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: var(--blanc); font-size: 15px; outline: none; font-family: inherit; }
         .campo-grupo input:focus, .campo-grupo select:focus, .campo-grupo textarea:focus { border-color: var(--jaune); }
         .campo-grupo textarea { resize: vertical; min-height: 100px; }
+        .area-upload { position:relative; display:flex !important; flex-direction:column; align-items:center; justify-content:center; gap:7px; min-height:120px; padding:22px; text-align:center; border:2px dashed rgba(255,255,255,0.22); border-radius:12px; cursor:pointer; background:rgba(255,255,255,0.02); }
+        .area-upload:hover { border-color:var(--jaune); background:rgba(255,215,0,0.05); }
+        .area-upload input[type="file"] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+        .upload-icon { color:var(--jaune); font-size:28px; font-weight:800; }
+        .upload-name { color:var(--blanc); font-size:14px; overflow-wrap:anywhere; }
+        .upload-help { color:var(--gris); font-size:12px; }
 
         .btn-enviar { width: 100%; padding: 16px; border-radius: 8px; font-weight: 800; font-size: 16px; cursor: pointer; border: none; background: var(--rouge); color: var(--blanc); margin-top: 10px; transition: 0.3s; }
         .btn-enviar:hover { box-shadow: 0 0 20px rgba(255, 0, 51, 0.6); transform: translateY(-2px); }
@@ -100,38 +106,39 @@
             <div class="header-conta">
                 <h1>Nouvelle <span>Divulgation</span></h1>
             </div>
-            <form onsubmit="enviarMusica(event)" style="max-width: 600px;">
+            <form id="formDivulgacao" onsubmit="enviarMusica(event)" style="max-width: 600px;">
                 <div class="campo-grupo">
-                    <label>Lien direct de la musique (MP3) *</label>
-                    <input type="url" id="audioUrl" placeholder="https://exemple.com/ma-musique.mp3" required>
+                    <label>Fichier audio (MP3/WAV/M4A) *</label>
+                    <label class="area-upload">
+                        <input type="file" id="audioFile" accept=".mp3,.wav,.m4a,.aac,audio/mpeg,audio/wav,audio/mp4,audio/aac" required onchange="mostrarNomeArquivo(this)">
+                        <span class="upload-icon">⬆</span><span id="audioNome" class="upload-name">Appuyez pour choisir votre musique</span>
+                        <span class="upload-help">MP3, WAV ou M4A — 50 Mo maximum</span>
+                    </label>
                 </div>
                 <div class="campo-grupo">
-                    <label>Lien de l'image de couverture (JPG/PNG)</label>
-                    <input type="url" id="capaUrl" placeholder="https://exemple.com/ma-photo.jpg">
+                    <label>Image de couverture (JPG/PNG/WEBP) — facultatif</label>
+                    <label class="area-upload">
+                        <input type="file" id="capaFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onchange="mostrarNomeCapa(this)">
+                        <span class="upload-icon">▧</span><span id="capaNome" class="upload-name">Appuyez pour ajouter une couverture</span>
+                        <span class="upload-help">JPG, PNG ou WEBP — 5 Mo maximum</span>
+                    </label>
                 </div>
                 <div class="campo-grupo">
                     <label>Nom de la musique *</label>
-                    <input type="text" id="nomeMusica" placeholder="Ex: Noites de Verão" required>
+                    <input type="text" id="nomeMusica" maxlength="160" placeholder="Ex: Noites de Verão" required>
                 </div>
                 <div class="campo-grupo">
-                    <label>Nom de l'artiste *</label>
-                    <input type="text" id="nomeArtistaInput" placeholder="Ex: Daniel Kilusisa" required>
+                    <label>Artiste</label>
+                    <input type="text" id="nomeArtistaInput" readonly aria-readonly="true">
+                    <small style="color: var(--gris);">Nom récupéré automatiquement depuis votre profil artiste.</small>
                 </div>
                 <div class="campo-grupo">
-                    <label>Genre Musical *</label>
+                    <label>Genre musical *</label>
                     <select id="genero" required>
-                        <option value="">Sélectionnez un genre</option>
-                        <option>Kizomba</option>
-                        <option>Kuduro</option>
-                        <option>Semba</option>
-                        <option>Afro House</option>
-                        <option>Rap</option>
-                        <option>Gospel</option>
-                        <option>Trap</option>
-                        <option>R&B</option>
+                        <option value="">Sélectionnez un genre</option><option>Kizomba</option><option>Kuduro</option><option>Semba</option><option>Afro House</option><option>Rap</option><option>Gospel</option><option>Trap</option><option>R&amp;B</option>
                     </select>
                 </div>
-                <button type="submit" class="btn-enviar">Envoyer la Musique</button>
+                <button type="submit" class="btn-enviar" id="btnEnvoyerMusique">Envoyer la Musique</button>
             </form>
         </div>
 
@@ -304,48 +311,107 @@
             if (aba === 'parametros') items[3].classList.add('ativo');
         }
 
+        function mostrarNomeArquivo(input) {
+            const file=input.files && input.files[0];
+            document.getElementById('audioNome').textContent=file?file.name:'Appuyez pour choisir votre musique';
+        }
+        function mostrarNomeCapa(input) {
+            const file=input.files && input.files[0];
+            document.getElementById('capaNome').textContent=file?file.name:'Appuyez pour ajouter une couverture';
+        }
+        async function nettoyerFichiers(paths) {
+            if(!paths.length) return;
+            const {error}=await supabaseClient.storage.from('dsk-media').remove(paths);
+            if(error) console.warn('[DSK] Nettoyage Storage différé :',error.message);
+        }
+        async function abandonnerTentative(attemptId,paths) {
+            const {error}=await supabaseClient.rpc('abandon_media_upload',{p_attempt:attemptId});
+            if(error) console.warn('[DSK] Impossible de marquer la tentative abandonnée :',error.message);
+            await nettoyerFichiers(paths);
+        }
         async function enviarMusica(event) {
             event.preventDefault();
-            if (!currentUser || !currentArtist) {
-                alert('Votre profil artiste doit être initialisé avant une publication.');
-                return;
+            if(!supabaseClient||!currentUser||!currentArtist) {
+                alert('Votre session ou votre profil artiste est indisponible. Reconnectez-vous puis réessayez.'); return;
             }
-
-            const audioUrl = safeHttpUrl(document.getElementById('audioUrl').value.trim());
-            const coverUrl = safeHttpUrl(document.getElementById('capaUrl').value.trim());
-            const titre = document.getElementById('nomeMusica').value.trim();
-            const genre = document.getElementById('genero').value;
-            const artiste = document.getElementById('nomeArtistaInput').value.trim();
-
-            if (!audioUrl || !titre || !artiste || !genre) {
-                alert('Vérifiez le lien audio et remplissez tous les champs obligatoires.');
-                return;
+            const form=document.getElementById('formDivulgacao');
+            const audioFile=document.getElementById('audioFile').files[0];
+            const coverFile=document.getElementById('capaFile').files[0];
+            const titre=document.getElementById('nomeMusica').value.trim();
+            const genre=document.getElementById('genero').value;
+            const button=document.getElementById('btnEnvoyerMusique');
+            if(!audioFile||audioFile.size===0||audioFile.size>50*1024*1024) {
+                alert('Choisissez un fichier audio valide de 50 Mo maximum.'); return;
             }
-            if (artiste.toLowerCase() !== String(currentArtist.artist_name || '').trim().toLowerCase()) {
-                alert('Le nom de l’artiste doit correspondre au nom enregistré dans votre profil.');
-                return;
+            const extensionAudio=(audioFile.name.split('.').pop()||'').toLowerCase();
+            const extensionsAudio=['mp3','wav','m4a','aac'];
+            const typesAudio=['audio/mpeg','audio/wav','audio/x-wav','audio/mp4','audio/aac','audio/x-m4a'];
+            if(!extensionsAudio.includes(extensionAudio)||(audioFile.type&&!typesAudio.includes(audioFile.type))) {
+                alert('Format audio non pris en charge. Utilisez MP3, WAV ou M4A.'); return;
             }
-
-            const { error } = await supabaseClient.rpc('submit_media', {
-                p_attempt: null,
-                p_title: titre,
-                p_genre: genre,
-                p_audio_url: audioUrl,
-                p_cover_url: coverUrl || null
-            });
-
-            if (error) {
-                alert('Publication impossible : ' + error.message);
-                return;
+            let extensionCover=null;
+            if(coverFile) {
+                extensionCover=(coverFile.name.split('.').pop()||'').toLowerCase();
+                const extensionsCover=['jpg','jpeg','png','webp'];
+                const typesCover=['image/jpeg','image/png','image/webp'];
+                if(coverFile.size===0||coverFile.size>5*1024*1024||!extensionsCover.includes(extensionCover)||(coverFile.type&&!typesCover.includes(coverFile.type))) {
+                    alert('La couverture doit être JPG, PNG ou WEBP et ne pas dépasser 5 Mo.'); return;
+                }
             }
-
-            alert('Votre œuvre a été envoyée pour modération.');
-            document.getElementById('nomeMusica').value = '';
-            document.getElementById('audioUrl').value = '';
-            document.getElementById('capaUrl').value = '';
-            document.getElementById('genero').value = '';
-            await chargerMusiques();
-            mudarAba('dashboard');
+            if(!titre||titre.length>160||!genre) { alert('Saisissez un titre de 160 caractères maximum et sélectionnez un genre.'); return; }
+            if(!window.crypto||typeof window.crypto.randomUUID!=='function') {
+                alert('Ce navigateur ne permet pas de générer un identifiant de téléversement sécurisé.'); return;
+            }
+            const attemptId=window.crypto.randomUUID();
+            const audioPath=currentUser.id+'/'+attemptId+'.'+extensionAudio;
+            const coverPath=coverFile?currentUser.id+'/'+window.crypto.randomUUID()+'.'+extensionCover:null;
+            const cleanupPaths=[audioPath,coverPath].filter(Boolean);
+            let attemptRegistered=false, committed=false;
+            button.disabled=true; button.textContent='Préparation du téléversement...';
+            try {
+                const {data:registeredId,error:registerError}=await supabaseClient.rpc('register_media_upload',{
+                    p_id:attemptId,p_audio_path:audioPath,p_cover_path:coverPath
+                });
+                if(registerError) throw registerError;
+                if(registeredId!==attemptId) throw new Error('Identifiant de tentative incohérent.');
+                attemptRegistered=true;
+                button.textContent='Téléversement audio...';
+                const {error:audioError}=await supabaseClient.storage.from('dsk-media').upload(audioPath,audioFile,{
+                    upsert:false,contentType:audioFile.type||'application/octet-stream'
+                });
+                if(audioError) throw audioError;
+                if(coverFile&&coverPath) {
+                    button.textContent='Téléversement de la couverture...';
+                    const {error:coverError}=await supabaseClient.storage.from('dsk-media').upload(coverPath,coverFile,{
+                        upsert:false,contentType:coverFile.type||'image/jpeg'
+                    });
+                    if(coverError) throw coverError;
+                }
+                button.textContent='Enregistrement de l’œuvre...';
+                const {data:mediaId,error:submitError}=await supabaseClient.rpc('submit_media',{
+                    p_attempt:attemptId,p_title:titre,p_genre:genre
+                });
+                if(submitError) {
+                    const {data:existingMedia,error:lookupError}=await supabaseClient.from('media_items')
+                        .select('id').eq('id',attemptId).eq('submitted_by',currentUser.id).maybeSingle();
+                    if(lookupError||!existingMedia) throw submitError;
+                    committed=true;
+                } else {
+                    if(mediaId!==attemptId) throw new Error('Référence de publication incohérente.');
+                    committed=true;
+                }
+                alert('Votre œuvre a été téléversée dans Supabase Storage et envoyée à la modération.');
+                form.reset();
+                document.getElementById('audioNome').textContent='Appuyez pour choisir votre musique';
+                document.getElementById('capaNome').textContent='Appuyez pour ajouter une couverture';
+                await chargerMusiques(); mudarAba('dashboard');
+            } catch(error) {
+                console.error('[DSK] Erreur de publication :',error);
+                if(attemptRegistered&&!committed) await abandonnerTentative(attemptId,cleanupPaths);
+                alert('Échec du téléversement : '+(error.message||'Erreur inconnue'));
+            } finally {
+                button.disabled=false; button.textContent='Envoyer la Musique';
+            }
         }
 
         async function salvarPerfil(event) {
