@@ -45,10 +45,100 @@
         .btn-rejeitar { background: var(--rouge); }
         .btn-validar { background: var(--jaune); color: var(--noir); }
 
+        /* Mise en page tablette et mobile : empiler le menu et le contenu.
+           Le body ne doit pas rester en flex sur petit écran, sinon le main
+           conserve sa largeur intrinsèque et déborde à droite du menu. */
         @media (max-width: 768px) {
-            .sidebar { width: 100%; height: auto; position: relative; padding: 20px; }
-            .main { margin-left: 0; padding: 20px; }
-            .btn-voltar-site { margin-top: 20px; }
+            body {
+                display: block;
+                width: 100%;
+                min-width: 0;
+                overflow-x: hidden;
+            }
+            .sidebar {
+                display: flex;
+                position: relative;
+                inset: auto;
+                width: 100%;
+                max-width: none;
+                height: auto;
+                min-height: 0;
+                padding: 18px 16px;
+                border-right: 0;
+                border-bottom: 1px solid rgba(255,255,255,0.08);
+                gap: 4px;
+            }
+            .sidebar h2 {
+                margin-bottom: 12px;
+                font-size: 1.1rem;
+            }
+            .menu-item {
+                padding: 11px 12px;
+                margin-bottom: 2px;
+                min-height: 44px;
+            }
+            .btn-voltar-site {
+                margin-top: 12px;
+                margin-bottom: 8px;
+                min-height: 44px;
+            }
+            .btn-sair {
+                min-height: 44px;
+            }
+            .main {
+                display: block;
+                width: 100%;
+                min-width: 0;
+                margin: 0;
+                padding: 22px 16px;
+                overflow-x: hidden;
+            }
+            .header {
+                align-items: flex-start;
+                flex-wrap: wrap;
+                gap: 10px;
+                margin-bottom: 24px;
+                padding-bottom: 14px;
+            }
+            .header h1 {
+                font-size: 1.45rem;
+            }
+            .grid-cards {
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+                gap: 12px;
+                margin-bottom: 32px;
+            }
+            .card {
+                min-width: 0;
+                padding: 16px;
+            }
+            .card h3 {
+                font-size: 1.6rem;
+                overflow-wrap: anywhere;
+            }
+            h2.secao-titulo {
+                margin-top: 28px;
+                font-size: 1.1rem;
+            }
+            .tabela {
+                display: block;
+                width: 100%;
+                overflow-x: auto;
+                white-space: nowrap;
+                -webkit-overflow-scrolling: touch;
+            }
+            .tabela th, .tabela td {
+                padding: 11px 12px;
+            }
+            .player-mini {
+                width: 130px;
+            }
+        }
+
+        @media (max-width: 380px) {
+            .sidebar, .main { padding-left: 12px; padding-right: 12px; }
+            .grid-cards { grid-template-columns: 1fr; }
+            .header h1 { font-size: 1.25rem; }
         }
     </style>
 </head>
