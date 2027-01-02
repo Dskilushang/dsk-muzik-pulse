@@ -262,10 +262,14 @@
                 row.appendChild(cellule(artist.slug));
                 row.appendChild(cellule(artist.publication_status));
                 const actions = document.createElement('td');
-                if (artist.publication_status !== 'published') {
+                if (artist.publication_status === 'published') {
+                    actions.appendChild(boutonAction('Suspendre', 'btn-rejeitar', () => changerStatutArtiste(artist.id, 'suspended')));
+                } else if (artist.publication_status === 'suspended') {
+                    actions.appendChild(boutonAction('Réactiver', 'btn-validar', () => changerStatutArtiste(artist.id, 'published')));
+                } else if (artist.publication_status === 'rejected') {
                     actions.appendChild(boutonAction('Publier', 'btn-validar', () => changerStatutArtiste(artist.id, 'published')));
-                }
-                if (artist.publication_status !== 'rejected') {
+                } else {
+                    actions.appendChild(boutonAction('Publier', 'btn-validar', () => changerStatutArtiste(artist.id, 'published')));
                     actions.appendChild(boutonAction('Refuser', 'btn-rejeitar', () => changerStatutArtiste(artist.id, 'rejected')));
                 }
                 row.appendChild(actions);
@@ -275,14 +279,16 @@
 
         async function changerStatutArtiste(id, status) {
             const confirmation = status === 'published'
-                ? 'Publier ce profil artiste ?'
-                : 'Refuser ce profil artiste ?';
+                ? 'Publier ou réactiver ce profil artiste ?'
+                : status === 'suspended'
+                    ? 'Suspendre ce profil artiste ?'
+                    : 'Refuser ce profil artiste ?';
             if (!confirm(confirmation)) return;
-            const reason = status === 'rejected'
-                ? prompt('Motif obligatoire du refus :')
+            const reason = status === 'rejected' || status === 'suspended'
+                ? prompt(status === 'suspended' ? 'Motif obligatoire de suspension :' : 'Motif obligatoire du refus :')
                 : null;
-            if (status === 'rejected' && !reason?.trim()) {
-                alert('Un motif est obligatoire pour refuser un profil.');
+            if ((status === 'rejected' || status === 'suspended') && !reason?.trim()) {
+                alert('Un motif est obligatoire pour refuser ou suspendre un profil.');
                 return;
             }
             const { error } = await supabaseClient.rpc('dsk_moderate_artist', {
@@ -360,10 +366,14 @@
                 row.appendChild(cellule(item.publication_status));
 
                 const actions = document.createElement('td');
-                if (item.publication_status !== 'approved') {
+                if (item.publication_status === 'approved') {
+                    actions.appendChild(boutonAction('Suspendre', 'btn-rejeitar', () => changerStatutOeuvre(item.id, 'suspended')));
+                } else if (item.publication_status === 'suspended') {
+                    actions.appendChild(boutonAction('Réactiver', 'btn-aprovar', () => changerStatutOeuvre(item.id, 'approved')));
+                } else if (item.publication_status === 'rejected') {
                     actions.appendChild(boutonAction('Approuver', 'btn-aprovar', () => changerStatutOeuvre(item.id, 'approved')));
-                }
-                if (item.publication_status !== 'rejected') {
+                } else {
+                    actions.appendChild(boutonAction('Approuver', 'btn-aprovar', () => changerStatutOeuvre(item.id, 'approved')));
                     actions.appendChild(boutonAction('Rejeter', 'btn-rejeitar', () => changerStatutOeuvre(item.id, 'rejected')));
                 }
                 row.appendChild(actions);
@@ -372,12 +382,17 @@
         }
 
         async function changerStatutOeuvre(id, status) {
-            if (!confirm(status === 'approved' ? 'Approuver et publier cette œuvre ?' : 'Rejeter cette œuvre ?')) return;
-            const reason = status === 'rejected'
-                ? prompt('Motif obligatoire du rejet :')
+            const confirmation = status === 'approved'
+                ? 'Approuver ou réactiver cette œuvre ?'
+                : status === 'suspended'
+                    ? 'Suspendre cette œuvre ?'
+                    : 'Rejeter cette œuvre ?';
+            if (!confirm(confirmation)) return;
+            const reason = status === 'rejected' || status === 'suspended'
+                ? prompt(status === 'suspended' ? 'Motif obligatoire de suspension :' : 'Motif obligatoire du rejet :')
                 : null;
-            if (status === 'rejected' && !reason?.trim()) {
-                alert('Un motif est obligatoire pour rejeter une œuvre.');
+            if ((status === 'rejected' || status === 'suspended') && !reason?.trim()) {
+                alert('Un motif est obligatoire pour rejeter ou suspendre une œuvre.');
                 return;
             }
             const { error } = await supabaseClient.rpc('dsk_moderate_media', {
